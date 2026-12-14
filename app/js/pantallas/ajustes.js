@@ -4,7 +4,7 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, fecha, gramos, pl } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarAjustes, guardarProducto } from '../datos/almacen.js';
-import { barcodeUsage } from '../../../src/barcodes.js';
+import { barcodeUsage, nextFreeBarcode } from '../../../src/barcodes.js';
 import { ENTORNO, conOneDrive } from '../config.js';
 import { sinc, pendientes, sincronizar } from '../datos/onedrive.js';
 import { sesionGuardada, salir } from '../datos/sesion.js';
@@ -18,7 +18,6 @@ const nombreDe = (id) => estado.products.get(id)?.product_name ?? id;
 
 export function Ajustes() {
   useAlmacen();
-  const c = codigos();
   const [sesion, setSesion] = useState(null);
   const [pend, setPend] = useState(0);
   useEffect(() => { sesionGuardada().then(setSesion); pendientes().then(setPend); }, [estado.version]);
@@ -28,10 +27,11 @@ export function Ajustes() {
       : sinc.estado === 'error' ? T.ajustes.errorSinc
         : pend ? T.ajustes.pendiente : sinc.ultima ? T.ajustes.alDia(`${fecha(sinc.ultima)}, ${new Date(sinc.ultima).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })}`) : T.ajustes.pendiente;
   return html`<${Pantalla} sec="ajustes" raiz titulo=${T.ajustes.titulo}>
+    ${!estado.ajustes.avisoMovidos && html`<div class="info aviso-cerrar" role="note"><${Ico} n="info" /><div class="tx">
+      <p>${T.ajustes.movidos}</p><${Btn} tipo="texto" onClick=${() => ir('/productos')}>${T.ajustes.irProductos}<//></div>
+      <button type="button" class="cerrar" aria-label=${T.ajustes.cerrarAviso} onClick=${() => guardarAjustes({ avisoMovidos: true })}><${Ico} n="cerrar" /></button></div>`}
     <div class="tarjeta lista">
-      <${Fila} primera n=${T.ajustes.codigos} d=${T.ajustes.codigosD(c.total, c.asignados.length, c.libres.length)} onClick=${() => ir('/ajustes/codigos')} />
-      <${Fila} n=${T.ajustes.colores} d=${T.ajustes.coloresD(conAro().filter((p) => p.ring_color).length, libres().length)} onClick=${() => ir('/ajustes/colores')} />
-      <${Fila} n=${T.ajustes.impresora} d=${T.ajustes.impresoraD(esTelefono(), telefonoListo())} onClick=${() => ir('/ajustes/impresora')} />
+      <${Fila} primera n=${T.ajustes.impresora} d=${T.ajustes.impresoraD(esTelefono(), telefonoListo())} onClick=${() => ir('/ajustes/impresora')} />
     </div>
     <div class="grupo"><h2 id="t-letra">${T.ajustes.letra}</h2>
       <div class="tarjeta lista" role="radiogroup" aria-labelledby="t-letra">
@@ -77,14 +77,14 @@ const fuenteTxt = (f) => (f === 'third_party' ? T.codigos.deOtra : T.codigos.deP
 export function Codigos() {
   useAlmacen();
   const c = codigos();
-  return html`<${Pantalla} sec="ajustes" titulo=${T.codigos.titulo} cab=${html`<${Cab} volver="/ajustes" etiquetaVolver="Volver a Ajustes" donde=${T.ajustes.titulo} />`}>
+  return html`<${Pantalla} sec="productos" titulo=${T.codigos.titulo} cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}>
     <p class="chico">${T.codigos.cuenta(c.total, c.asignados.length, c.libres.length)}</p>
     ${c.libres.length > 0 && html`<details class="tarjeta"><summary><span>${T.codigos.libres(c.libres.length)}</span><${Ico} n="sig" /></summary>
-      <div class="dentro"><p class="chico">${T.codigos.libresD}</p><ul>${c.libres.map((n) => html`<li key=${n}><${Fila} n=${n} d=${T.codigos.dePropio} onClick=${() => ir(`/ajustes/codigos/${n}`)} /></li>`)}</ul></div></details>`}
+      <div class="dentro"><p class="chico">${T.codigos.libresD}</p><ul>${c.libres.map((n) => html`<li key=${n}><${Fila} n=${n} d=${T.codigos.dePropio} onClick=${() => ir(`/codigos/${n}`)} /></li>`)}</ul></div></details>`}
     <div class="grupo"><h2>${T.codigos.asignados(c.asignados.length)}</h2>
       <ul class="tarjeta lista">${c.asignados.map((a) => html`<li key=${a.num}><${Fila} n=${a.id ? nombreDe(a.id) : a.nombre}
         d=${[a.num, a.peso && gramos(a.peso), a.nota && a.fuente === 'third_party' && !a.id ? a.nota : null].filter(Boolean).join(' · ')}
-        onClick=${() => ir(`/ajustes/codigos/${a.num}`)} /></li>`)}</ul></div>
+        onClick=${() => ir(`/codigos/${a.num}`)} /></li>`)}</ul></div>
   <//>`;
 }
 
@@ -103,13 +103,44 @@ async function ponerCodigo(id, peso, num, fuente) {
   await guardarProducto({ ...p, presentations });
 }
 
+/** Código de barras de cada presentación de un producto, desde su ficha (14-12-2026). */
+export function CodigoProducto({ id }) {
+  useAlmacen();
+  const p = estado.products.get(id);
+  const [ocupado, setOcupado] = useState(false);
+  const cab = html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p?.product_name} />`;
+  if (!p) return html`<${Pantalla} sec="productos" titulo="Este producto ya no está" cab=${cab} />`;
+  const libre = nextFreeBarcode(estado.company ?? {}, estado.products);
+  const asignar = async (peso) => {
+    if (ocupado || !libre) return;
+    setOcupado(true);
+    const antes = structuredClone(p);
+    try {
+      await ponerCodigo(id, peso, libre, 'own');
+      avisar(T.codigos.asignadoA(libre, gramos(peso)), () => guardarProducto(antes));
+    } finally { setOcupado(false); }
+  };
+  return html`<${Pantalla} sec="productos" titulo=${T.ficha.codigo} cab=${cab}>
+    <p class="chico">${T.codigos.porPeso}</p>
+    ${(p.presentations ?? []).map((pr) => html`<div class="grupo" key=${pr.net_weight_g}><h2>${gramos(pr.net_weight_g)}</h2>
+      ${pr.barcode ? html`<dl class="tarjeta ajustes"><div class="ajuste"><dt>${T.codigos.codigo}</dt><dd class="numero">${pr.barcode}</dd></div>
+          <div class="ajuste"><dt>${T.codigos.origen}</dt><dd>${fuenteTxt(pr.barcode_source)}</dd></div></dl>
+        <div class="fila-botones"><${Btn} tipo="secundario" chico onClick=${() => ir(`/codigos/${pr.barcode}/pasar`)}>${T.codigos.pasar}<//>
+          <${Btn} tipo="peligro" chico onClick=${() => ir(`/codigos/${pr.barcode}/quitar`)}>${T.codigos.quitar}<//></div>`
+      : html`<p>${T.codigos.sinCodigoD}</p>
+        ${libre ? html`<${Btn} tipo="secundario" deshabilitado=${ocupado} onClick=${() => asignar(pr.net_weight_g)}>${T.peso.asignar(libre)}<//>`
+          : html`<p class="chico">${T.peso.noQuedan}</p>`}`}</div>`)}
+    <${Btn} tipo="texto" onClick=${() => ir('/codigos')}>${T.codigos.verTodos}<//>
+  <//>`;
+}
+
 export function Codigo({ num }) {
   useAlmacen();
   const c = buscar(num);
-  const volver = html`<${Cab} volver="/ajustes/codigos" etiquetaVolver="Volver a Códigos de barras" donde=${T.codigos.titulo} />`;
-  if (!c) return html`<${Pantalla} sec="ajustes" titulo=${num} cab=${volver}><p>No está en la lista de códigos.</p><//>`;
+  const volver = html`<${Cab} volver="/codigos" etiquetaVolver="Volver a Códigos de barras" donde=${T.codigos.titulo} />`;
+  if (!c) return html`<${Pantalla} sec="productos" titulo=${num} cab=${volver}><p>No está en la lista de códigos.</p><//>`;
   const imp = impresasCon(num);
-  return html`<${Pantalla} sec="ajustes" cab=${volver}>
+  return html`<${Pantalla} sec="productos" cab=${volver}>
     <h1 class="numero">${num}</h1>
     <dl class="tarjeta ajustes">
       ${c.asignado && html`<div class="ajuste"><dt>${T.codigos.producto}</dt><dd>${c.id ? nombreDe(c.id) : c.nombre}</dd></div>
@@ -118,9 +149,9 @@ export function Codigo({ num }) {
       ${c.asignado && c.id && html`<div class="ajuste"><dt>${T.codigos.impresas}</dt><dd>${T.codigos.impresasV(imp.n, imp.desde && fecha(imp.desde))}</dd></div>`}
     </dl>
     ${c.asignado && !c.id && html`<${Info}>${c.nota}<//>`}
-    ${c.asignado && c.id ? html`<${Btn} tipo="secundario" onClick=${() => ir(`/ajustes/codigos/${num}/pasar`)}>${T.codigos.pasar}<//>
-      <${Btn} tipo="peligro" onClick=${() => ir(`/ajustes/codigos/${num}/quitar`)}>${T.codigos.quitar}<//>`
-    : !c.asignado ? html`<${Btn} onClick=${() => ir(`/ajustes/codigos/${num}/pasar`)}>${T.codigos.asignar}<//>` : null}
+    ${c.asignado && c.id ? html`<${Btn} tipo="secundario" onClick=${() => ir(`/codigos/${num}/pasar`)}>${T.codigos.pasar}<//>
+      <${Btn} tipo="peligro" onClick=${() => ir(`/codigos/${num}/quitar`)}>${T.codigos.quitar}<//>`
+    : !c.asignado ? html`<${Btn} onClick=${() => ir(`/codigos/${num}/pasar`)}>${T.codigos.asignar}<//>` : null}
   <//>`;
 }
 
@@ -130,11 +161,11 @@ export function Pasar({ num }) {
   const prods = [...estado.products.values()].filter((p) => p.status !== 'inactive').sort((a, b) => a.product_name.localeCompare(b.product_name, 'es'));
   const uso = barcodeUsage(estado.products);
   const codigoDe = (p) => p.presentations?.find((x) => x.barcode)?.barcode;
-  return html`<${Pantalla} sec="ajustes" titulo=${T.codigos.aQue} cab=${html`<${Cab} volver=${`/ajustes/codigos/${num}`} donde=${num} />`}>
+  return html`<${Pantalla} sec="productos" titulo=${T.codigos.aQue} cab=${html`<${Cab} volver=${`/codigos/${num}`} donde=${num} />`}>
     <ul class="tarjeta lista">${prods.filter((p) => p.id !== c?.id).map((p) => {
       const cod = codigoDe(p);
       return html`<li key=${p.id}><${Fila} n=${p.product_name} d=${cod ? T.codigos.tiene(cod, gramos(uso.get(cod).net_weight_g)) : T.codigos.sinCodigo}
-        onClick=${() => ir(`/ajustes/codigos/${num}/pasar/${p.id}`)} /></li>`;
+        onClick=${() => ir(`/codigos/${num}/pasar/${p.id}`)} /></li>`;
     })}</ul><//>`;
 }
 
@@ -151,10 +182,10 @@ export function Pasar2({ num, id }) {
     const antesP = structuredClone(p);
     if (c.id) await ponerCodigo(c.id, c.peso, null);
     await ponerCodigo(id, peso, num, c.fuente);
-    ir(`/ajustes/codigos/${num}`, { reemplazar: true });
+    ir(`/codigos/${num}`, { reemplazar: true });
     avisar(T.codigos.pasado(num, p.product_name), async () => { await guardarProducto(antesP); if (antes) await guardarProducto(antes); });
   };
-  return html`<${Pantalla} sec="ajustes" titulo=${p.product_name} cab=${html`<${Cab} volver=${`/ajustes/codigos/${num}/pasar`} donde=${num} />`}>
+  return html`<${Pantalla} sec="productos" titulo=${p.product_name} cab=${html`<${Cab} volver=${`/codigos/${num}/pasar`} donde=${num} />`}>
     <div class="grupo"><h2 id="t-pp">${T.codigos.paraPeso}</h2>
       <div class="tarjeta lista" role="radiogroup" aria-labelledby="t-pp">${p.presentations.map((x) => html`<${Opcion} key=${x.net_weight_g} nombre="pp"
         valor=${String(x.net_weight_g)} elegido=${x.net_weight_g === peso} n=${gramos(x.net_weight_g)}
@@ -172,13 +203,13 @@ export function Quitar({ num }) {
   const quitar = async () => {
     const antes = structuredClone(estado.products.get(c.id));
     await ponerCodigo(c.id, c.peso, null);
-    ir('/ajustes/codigos', { reemplazar: true });
+    ir('/codigos', { reemplazar: true });
     avisar(T.codigos.quitado(num), () => guardarProducto(antes));
   };
-  return html`<${Pantalla} sec="ajustes" titulo=${T.codigos.quitarT(nombreDe(c.id), gramos(c.peso))} cab=${html`<${Cab} volver=${`/ajustes/codigos/${num}`} donde=${num} />`}>
+  return html`<${Pantalla} sec="productos" titulo=${T.codigos.quitarT(nombreDe(c.id), gramos(c.peso))} cab=${html`<${Cab} volver=${`/codigos/${num}`} donde=${num} />`}>
     <p>${T.codigos.quitarD(num)}</p>
     ${imp.n > 0 && html`<${Nota}>${T.codigos.quitarImpresas(imp.n)}${c.fuente === 'third_party' ? ` ${T.codigos.corpNota}` : ''}<//>`}
-    <${Btn} onClick=${() => ir(`/ajustes/codigos/${num}`)}>${T.codigos.dejarBtn}<//>
+    <${Btn} onClick=${() => ir(`/codigos/${num}`)}>${T.codigos.dejarBtn}<//>
     <${Btn} tipo="peligro" onClick=${quitar}>${T.codigos.quitarBtn}<//>
   <//>`;
 }
@@ -192,11 +223,11 @@ export function Colores() {
   useAlmacen();
   const lista = conAro();
   const lib = libres();
-  return html`<${Pantalla} sec="ajustes" titulo=${T.colores.titulo} cab=${html`<${Cab} volver="/ajustes" etiquetaVolver="Volver a Ajustes" donde=${T.ajustes.titulo} />`}>
+  return html`<${Pantalla} sec="productos" titulo=${T.colores.titulo} cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}>
     <p>${T.colores.intro}</p>
     <ul class="tarjeta lista">${lista.map((p, i) => html`<li key=${p.id}><${Fila} primera=${i === 0} n=${p.product_name} marca=${html`<${Muestra} color=${p.ring_color} />`}
       d=${[p.ring_color ? nombreColor(p.ring_color) : T.colores.sinColor, p.status === 'pending' ? T.colores.porCompletar : null].filter(Boolean).join(' · ')}
-      onClick=${() => ir(`/ajustes/colores/${p.id}`)} /></li>`)}</ul>
+      onClick=${() => ir(`/colores/${p.id}`)} /></li>`)}</ul>
     <details class="tarjeta"><summary><span>${T.colores.libres(lib.length)}</span><${Ico} n="sig" /></summary>
       <div class="dentro"><p class="chico">${lib.length ? T.colores.libresD : T.colores.libresNinguno}</p>
         <ul class="libres">${lib.map((c) => html`<li key=${c}><${Muestra} color=${c} grande /><span>${nombreColor(c)}</span></li>`)}</ul></div></details>
@@ -229,14 +260,16 @@ export function Color({ id, desde }) {
   const actual = isHex(p?.ring_color) ? p.ring_color.toUpperCase() : null;
   const [elegido, setElegido] = useState(actual);
   const [otro, setOtro] = useState(null);
-  const volver = desde === 'ficha' ? `/productos/${id}` : '/ajustes/colores';
+  const volver = desde === 'ficha' ? `/productos/${id}` : '/colores';
   const cab = html`<${Cab} volver=${volver} etiquetaVolver=${desde === 'ficha' ? 'Volver al producto' : 'Volver a Colores del aro'} donde=${desde === 'ficha' ? p?.product_name : T.colores.titulo} />`;
-  if (!p) return html`<${Pantalla} sec="ajustes" titulo="Este producto ya no está" cab=${cab} />`;
+  if (!p) return html`<${Pantalla} sec="productos" titulo="Este producto ya no está" cab=${cab} />`;
   const lib = libres(id).filter((c) => c !== actual);
   const vista = lib.slice(0, 3), mas = lib.slice(3);
   const enMas = elegido && (mas.includes(elegido) || elegido === otro);
   const cambia = elegido && elegido !== actual;
   const otros = conAro().filter((x) => x.id !== id).map((x) => ({ id: x.id, name: x.product_name, color: x.ring_color }));
+  // Colores que ya usan otros productos (14-12-2026): para no repetir uno al elegir
+  const usados = conAro().filter((x) => x.id !== id && isHex(x.ring_color));
   const parecidos = cambia ? similarRingColors(elegido, p.product_name, otros).slice(0, 2) : [];
   const problemas = cambia ? ringColorProblems(elegido) : [];
   const imp = impresasDe(id);
@@ -248,7 +281,7 @@ export function Color({ id, desde }) {
     avisar(T.colores.cambiado(p.product_name, nombreColor(elegido)), () => guardarProducto(antes));
   };
   const muestra = elegido ?? actual;
-  return html`<${Pantalla} sec=${desde === 'ficha' ? 'productos' : 'ajustes'} titulo=${p.product_name} cab=${cab}
+  return html`<${Pantalla} sec="productos" titulo=${p.product_name} cab=${cab}
     fijo=${html`<${Btn} onClick=${usar} deshabilitado=${!cambia}>${T.colores.usar}<//>`}>
     <div class="grupo"><h2>${T.colores.asiSeVe}</h2>
       ${muestra ? html`<div class="aro-previa"><${Aro} color=${muestra} nombre=${p.product_name} />
@@ -275,5 +308,9 @@ export function Color({ id, desde }) {
             <input type="color" value=${otro.toLowerCase()} aria-label=${T.colores.otroCampo}
               onInput=${(e) => { const c = e.target.value.toUpperCase(); setOtro(c); setElegido(c); }} /></label>`}
         </div></details></div>
+    ${usados.length > 0 && html`<details class="tarjeta"><summary><span>${T.colores.usados(usados.length)}</span><${Ico} n="sig" /></summary>
+      <div class="dentro"><p class="chico">${T.colores.usadosD}</p>
+        <ul class="libres">${usados.map((x) => html`<li key=${x.id}><${Muestra} color=${x.ring_color} grande />
+          <span><b>${x.product_name}</b><br /><span class="chico">${nombreColor(x.ring_color)}</span></span></li>`)}</ul></div></details>`}
   <//>`;
 }

@@ -1,6 +1,7 @@
 // Lo que la app necesita saber de cada producto: orden, si tiene algo por revisar y los avisos para la usuaria.
 import { estado, tienda } from './datos/almacen.js';
 import { buildLabelData } from '../../src/label-data.js';
+import { esDeInternet } from './buscar.js';
 
 // Avisos que no piden nada a la usuaria (criterio con las pymes): se ven en su lugar, sin la marca «Por revisar»
 const SIN_MARCA = new Set(['missing_ring_color', 'missing_barcode', 'reference_data', 'fiber_omitted', 'assumed_zero', 'seal_removed', 'inactive']);
@@ -48,3 +49,46 @@ export const porCompletar = () => [...estado.products.values()].filter((p) => p.
 export const componentes = () => [...estado.products.values()].filter((p) => p.status === 'inactive').sort(orden);
 export const porRevisar = () => vendibles().filter((p) => pendiente(p.id) > 0);
 export const tienePendientes = (id) => pendiente(id) > 0;
+
+/** Tiene la tabla de internet (14-12-2026): marca «Por revisar» que no se cuenta como urgente. */
+export const deInternet = (id) => esDeInternet(estado.products.get(id));
+
+/**
+ * Productos de las listas de Imprimir y Productos (14-12-2026): todos en orden alfabético (con datos, de internet y
+ * sin datos), y aparte los que no se venden solos, que van al final.
+ */
+export const listaProductos = () => [...estado.products.values()]
+  .filter((p) => p.type !== 'management_only' && p.status !== 'inactive').sort(orden);
+
+/**
+ * Qué mostrar en la tarjeta de «Revisar» de un producto: [{ texto, accion, ruta }], lo más importante primero
+ * (sin datos, datos de internet y el primer dato por confirmar). Vacío: nada que revisar.
+ */
+export function porRevisarDe(id) {
+  const p = estado.products.get(id);
+  if (!p) return [];
+  const fotos = `/productos/${id}/fotos/nuevas`;
+  if (p.status === 'pending') {
+    return p.type === 'mix' ? [{ tipo: 'sinDatos', mezcla: true, ruta: `/productos/${id}` }] : [{ tipo: 'sinDatos', ruta: fotos }];
+  }
+  const out = [];
+  if (esDeInternet(p)) out.push({ tipo: 'internet', ruta: fotos });
+  const e = estadosPendientes(id);
+  if (e.dudosos.length || e.porConfirmar.length) out.push({ tipo: 'leidos', dudosos: e.dudosos.length, porConfirmar: e.porConfirmar.length, ruta: `/productos/${id}/datos` });
+  else {
+    const a = avisos(id)[0];
+    if (a) out.push({ tipo: 'aviso', aviso: a, ruta: `/productos/${id}/datos` });
+  }
+  return out;
+}
+
+/** Cuántos hay de cada tipo, para la línea de resumen: por confirmar (urgentes), de internet y sin datos. */
+export function resumenRevisar() {
+  let porConfirmar = 0, internet = 0, sinDatos = 0;
+  for (const p of listaProductos()) {
+    if (p.status === 'pending') sinDatos++;
+    else if (esDeInternet(p)) internet++;
+    else if (pendiente(p.id) > 0) porConfirmar++;
+  }
+  return { porConfirmar, internet, sinDatos };
+}

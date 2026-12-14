@@ -1,10 +1,13 @@
 // Productos: lista, ficha, la etiqueta, «Qué lleva la etiqueta», sellos, eliminar y cambiar nombre (ronda 3 y 4b).
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { T } from '../../textos.js';
-import { Cab, Btn, Fila, MarcaRevisar, Nota, Info, Interruptor, Ico, ir, avisar, fecha, gramos } from '../ui.js';
+import { Cab, Btn, Fila, Nota, Info, Interruptor, Ico, ir, avisar, fecha, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, eliminarProducto, leerArchivo } from '../datos/almacen.js';
-import { vendibles, componentes, porCompletar, avisos, datosBase, tienePendientes, estadosPendientes } from '../productos-info.js';
+import { avisos, datosBase, estadosPendientes, deInternet } from '../productos-info.js';
+import { ListaProductos } from './lista.js';
+import { codigos } from './ajustes.js';
+import { conAro, libres } from '../colores.js';
 import { nombreColor } from '../colores.js';
 import { vistaPrevia, partes } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
@@ -17,23 +20,19 @@ const num = (v) => String(v).replace('.', ',');
 
 export function Lista() {
   useAlmacen();
-  const lista = vendibles();
-  const comp = componentes();
-  const pend = porCompletar();
+  const c = codigos();
+  const fila = (p, revisar) => html`<div class="prod-fila"><button type="button" class="prod-btn" onClick=${() => ir(`/productos/${p.id}`)}>
+    <span class="muestra" style=${p.ring_color ? `background:${p.ring_color}` : ''} aria-hidden="true"></span><span class="n">${p.product_name}</span><${Ico} n="sig" /></button>${revisar}</div>`;
+  const filaComp = (p) => html`<div class="prod-fila"><button type="button" class="prod-btn" onClick=${() => ir(`/productos/${p.id}`)}>
+    <span class="n">${p.product_name}</span><${Ico} n="sig" /></button></div>`;
   return html`<${Pantalla} sec="productos" raiz titulo=${T.productos.titulo}
     fijo=${html`<${Btn} onClick=${() => ir('/nuevo')}><span class="fila-ico"><${Ico} n="mas" />${T.productos.agregar}</span><//>`}>
-    ${lista.length ? html`<p class="chico">${T.productos.cuenta(lista.length)}</p>
-      <ul class="tarjeta lista">${lista.map((p) => html`<li key=${p.id}><${Fila} n=${p.product_name}
-        marca=${tienePendientes(p.id) ? html`<${MarcaRevisar} />` : null} onClick=${() => ir(`/productos/${p.id}`)} /></li>`)}</ul>`
-    : html`<div class="tarjeta"><h2>${T.productos.vacia}</h2><p>${T.productos.vaciaD}</p></div>`}
-    ${comp.length > 0 && html`<details class="tarjeta">
-      <summary><span>${T.productos.noSeVenden(comp.length)}</span><${Ico} n="sig" /></summary>
-      <div class="dentro"><p class="chico">${T.productos.noSeVendenD}</p>
-        ${comp.map((p) => html`<${Fila} key=${p.id} n=${p.product_name} onClick=${() => ir(`/productos/${p.id}`)} />`)}</div></details>`}
-    ${pend.length > 0 && html`<details class="tarjeta">
-      <summary><span>${T.productos.porCompletar(pend.length)}</span><${Ico} n="sig" /></summary>
-      <div class="dentro"><p class="chico">${T.productos.porCompletarD}</p>
-        ${pend.map((p) => html`<${Fila} key=${p.id} n=${p.product_name} marca=${html`<${Muestra} color=${p.ring_color} />`} onClick=${() => ir(`/productos/${p.id}`)} />`)}</div></details>`}
+    <div class="tarjeta lista">
+      <${Fila} primera n=${T.ajustes.codigos} d=${T.ajustes.codigosD(c.total, c.asignados.length, c.libres.length)} onClick=${() => ir('/codigos')} />
+      <${Fila} n=${T.ajustes.colores} d=${T.ajustes.coloresD(conAro().filter((p) => p.ring_color).length, libres().length)} onClick=${() => ir('/colores')} />
+    </div>
+    <${ListaProductos} seccion="productos" conResumen fila=${fila} filaComponente=${filaComp}
+      vacio=${html`<div class="tarjeta"><h2>${T.productos.vacia}</h2><p>${T.productos.vaciaD}</p></div>`} />
   <//>`;
 }
 
@@ -75,6 +74,7 @@ function FichaPendiente({ p }) {
     <p>${mezcla ? T.ficha.pendienteMezcla : T.ficha.pendienteD}</p>
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ficha.color} d=${p.ring_color ? nombreColor(p.ring_color) : T.colores.sinColor} marca=${html`<${Muestra} color=${p.ring_color} />`} onClick=${() => ir(`/productos/${p.id}/color`)} />
+      <${Fila} n=${T.ficha.codigo} d=${(p.presentations ?? []).map((x) => `${gramos(x.net_weight_g)}: ${x.barcode ?? T.ficha.sinCodigo}`).join(' · ')} onClick=${() => ir(`/productos/${p.id}/codigo`)} />
       <${Fila} n=${T.ficha.cambiarNombre} onClick=${() => ir(`/productos/${p.id}/nombre`)} />
     </div>
     <${Btn} tipo="peligro" onClick=${() => ir(`/productos/${p.id}/eliminar`)}>${T.ficha.eliminar}<//>
@@ -90,18 +90,23 @@ export function Ficha({ id }) {
   if (!p) return html`<${NoEsta} />`;
   if (p.status === 'pending') return html`<${FichaPendiente} p=${p} />`;
   const inactivo = p.status === 'inactive';
+  const internet = deInternet(id);
+  const codigoD = (p.presentations ?? []).map((x) => `${gramos(x.net_weight_g)}: ${x.barcode ?? T.ficha.sinCodigo}`).join(' · ');
   return html`<${Pantalla} sec="productos" titulo=${p.product_name}
     cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}
-    fijo=${!inactivo && html`<${Btn} onClick=${() => agregarAImprimir(id)}><span class="fila-ico"><${Ico} n="imp" />${T.ficha.imprimir}</span><//>`}>
+    fijo=${html`<${Btn} onClick=${() => agregarAImprimir(id)}><span class="fila-ico"><${Ico} n="imp" />${T.ficha.imprimir}</span><//>`}>
+    ${internet && html`<div class="grupo"><p><span class="et du"><${Ico} n="excl" />${T.ficha.internetT}</span></p><p>${T.ficha.internetD}</p></div>`}
     <${AvisoProducto} id=${id} />
-    ${!inactivo && html`<button type="button" class="previa" aria-label=${T.ficha.verCompleta} onClick=${() => ir(`/productos/${id}/etiqueta`)}>
+    <button type="button" class="previa" aria-label=${T.ficha.verCompleta} onClick=${() => ir(`/productos/${id}/etiqueta`)}>
       ${v?.html ? html`<${VistaEtiqueta} vista=${v} zona="frente" alt=${T.ficha.previaAlt(p.product_name)} />`
       : html`<p class="chico" style="padding:16px">${v?.incompleta || v?.error ? T.ficha.sinDatos : T.comun.cargando}</p>`}</button>
-    <${Btn} tipo="secundario" onClick=${() => ir(`/productos/${id}/etiqueta`)}>${T.ficha.verCompleta}<//>`}
+    <${Btn} tipo="secundario" onClick=${() => ir(`/productos/${id}/etiqueta`)}>${T.ficha.verCompleta}<//>
+    ${internet && html`<${Btn} tipo="secundario" ico="camara" onClick=${() => ir(`/productos/${id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>`}
     <div class="tarjeta lista">
-      <${Fila} primera n=${T.ficha.datos} d=${T.ficha.datosD} onClick=${() => ir(`/productos/${id}/datos`)} />
+      <${Fila} primera n=${T.ficha.datos} d=${internet ? T.ficha.datosInternetD : T.ficha.datosD} onClick=${() => ir(`/productos/${id}/datos`)} />
       ${!inactivo && html`<${Fila} n=${T.ficha.lleva} d=${T.ficha.llevaD} onClick=${() => ir(`/productos/${id}/lleva`)} />`}
       ${!inactivo && html`<${Fila} n=${T.ficha.color} d=${p.ring_color ? nombreColor(p.ring_color) : T.colores.sinColor} marca=${html`<${Muestra} color=${p.ring_color} />`} onClick=${() => ir(`/productos/${id}/color`)} />`}
+      ${!inactivo && html`<${Fila} n=${T.ficha.codigo} d=${codigoD} onClick=${() => ir(`/productos/${id}/codigo`)} />`}
       <${Fila} n=${T.ficha.fotos} d=${T.ficha.fotosD(fotos?.length ?? 0, fotos?.[0]?.fecha && fecha(fotos[0].fecha))} onClick=${() => ir(`/productos/${id}/fotos`)} />
       <${Fila} n=${T.ficha.cambiarNombre} onClick=${() => ir(`/productos/${id}/nombre`)} />
     </div>

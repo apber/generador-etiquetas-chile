@@ -4,12 +4,16 @@
 // se reconoce sola (Chrome en Android entrega el modelo) y solo si no se reconoce se pregunta. La marca de la impresora
 // sale de app.json (se pregunta una vez si falta y vale para toda la empresa). «Ya está listo» se guarda en el teléfono.
 import { html, useEffect, useState, useRef } from '../../vendor/preact-htm.js';
-import { T } from '../../textos.js';
+import { T, M } from '../../textos.js';
 import { Cab, Btn, Fila, Info, Opcion, ir, avisar } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarAjustes, guardarApp, reponerApp } from '../datos/almacen.js';
 import { MARCAS_IMPRESORA, marcaImpresoraDe, marcaDeModelo, enlacePlayStore } from '../impresora-marcas.js';
-import { esTelefono } from './imprimir.js';
+import { esTelefono, imprimirSecciones } from './imprimir.js';
+import { vendibles, datosBase } from '../productos-info.js';
+import { vistaPrevia } from '../etiquetas.js';
+import { conAro } from '../colores.js';
+import { hojaPrueba } from '../prueba-color.js';
 
 const P = T.preparar;
 
@@ -134,6 +138,46 @@ export function Impresora() {
     ${tel && html`<div class="grupo"><h2>${T.impresora.telefono}</h2><div class="tarjeta lista">
       <${Fila} primera n=${P.titulo} d=${telefonoListo() ? T.impresora.preparado : T.impresora.sinPreparar} onClick=${() => ir('/imprimir/preparar/ajustes')} /></div></div>`}
     <${Info}>${T.impresora.prueba}<//>
+    <div class="tarjeta lista"><${Fila} primera n=${T.prueba.titulo} d=${T.prueba.filaD} onClick=${() => ir('/ajustes/prueba')} /></div>
+  <//>`;
+}
+
+// ---- Hoja de prueba de color (14-12-2026, decisiones-3 (64) punto 4) ----
+/** Producto para la etiqueta completa de la prueba: el que tiene más sellos (logo, sellos e íconos a la vista). */
+function productoMuestra() {
+  let mejor = null, sellos = -1;
+  for (const p of vendibles()) {
+    const n = (datosBase(p.id).seals?.evaluation ?? []).filter((e) => e.due).length;
+    if (n > sellos && !datosBase(p.id).incomplete) { mejor = p; sellos = n; }
+  }
+  return mejor;
+}
+
+export function Prueba() {
+  useAlmacen();
+  const [ocupado, setOcupado] = useState(false);
+  const tel = esTelefono();
+  const imprimir = async () => {
+    if (ocupado) return;
+    setOcupado(true);
+    try {
+      const m = productoMuestra();
+      const etiqueta = m ? await vistaPrevia(m.id, {}).catch(() => null) : null;
+      const productos = conAro().filter((p) => p.ring_color).map((p) => ({ nombre: p.product_name, color: p.ring_color }));
+      const hoy = new Date().toLocaleDateString('es-CL', { day: 'numeric', month: 'long', year: 'numeric' });
+      await imprimirSecciones(hojaPrueba({ productos, etiqueta: etiqueta?.html ? etiqueta : null,
+        textos: { titulo: T.prueba.hojaTitulo(M.marca), fecha: hoy, leyenda: T.prueba.leyenda, impresaDesde: T.prueba.impresaDesde,
+          etiqueta: m ? T.prueba.etiqueta(m.product_name) : '' } }));
+    } catch {
+      avisar(T.prueba.error);
+    } finally { setOcupado(false); }
+  };
+  return html`<${Pantalla} sec="ajustes" titulo=${T.prueba.titulo}
+    cab=${html`<${Cab} volver="/ajustes/impresora" etiquetaVolver="Volver a Impresora" donde=${T.impresora.titulo} />`}>
+    <p>${T.prueba.intro}</p>
+    <ol class="pasos">${T.prueba.pasos.map((x, i) => html`<li key=${i}><span class="num" aria-hidden="true">${i + 1}</span><div class="tx"><p>${x}</p></div></li>`)}</ol>
+    <p class="chico">${tel ? T.prueba.ajustesTel : T.prueba.ajustesPc(M.impresora)}</p>
+    <${Btn} ico="imp" deshabilitado=${ocupado} onClick=${imprimir}>${T.prueba.imprimir}<//>
   <//>`;
 }
 

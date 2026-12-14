@@ -3,6 +3,7 @@
 // obligatorias de la tabla, origen) que no estén confirmados y todo lo dudoso no salen en la etiqueta (lectura-con-ia, 9 y 10).
 // Si el lector normal no está disponible (cuota, servicio ocupado), la lectura queda en espera y sigue sola.
 
+import { esDeInternet } from './buscar.js';
 import { useEffect, useState } from '../vendor/preact-htm.js';
 import { readWithGemini, ReadingError, DEFAULT_MODEL, FALLBACK_MODEL } from '../../src/reading/gemini.js';
 import { transcriptionToDraft } from '../../src/reading/convert.js';
@@ -129,10 +130,13 @@ const esperar = (ms, signal) => new Promise((ok, mal) => {
 // ---- De las lecturas al producto ----
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'producto';
 const sinTildes = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
-/** El producto «Por completar» con ese nombre (sin contar tildes ni mayúsculas), si hay uno. */
+/**
+ * El producto «Por completar» o con datos de internet (14-12-2026) con ese nombre (sin contar tildes ni mayúsculas),
+ * si hay uno: las fotos de la bolsa lo completan con los datos del proveedor.
+ */
 function porCompletarLlamado(nombre) {
   if (!nombre) return null;
-  return [...estado.products.values()].find((p) => p.status === 'pending' && p.type === 'simple' && sinTildes(p.product_name) === sinTildes(nombre)) ?? null;
+  return [...estado.products.values()].find((p) => (p.status === 'pending' || esDeInternet(p)) && p.type === 'simple' && sinTildes(p.product_name) === sinTildes(nombre)) ?? null;
 }
 
 function idLibre(nombre) {

@@ -3,20 +3,15 @@
 import { html, Ico, ir, Barra } from './ui.js';
 import { T } from '../textos.js';
 import { estado } from './datos/almacen.js';
-import { porRevisar } from './productos-info.js';
 
 const SECCIONES = [['imprimir', T.secciones.imprimir, 'imp', '/imprimir'], ['productos', T.secciones.productos, 'bolsa', '/productos'],
   ['ajustes', T.secciones.ajustes, 'ajustes', '/ajustes']];
 
-function Nav({ sec, lado }) {
-  const n = porRevisar().length;
-  return SECCIONES.map(([id, nombre, ico, ruta]) => {
-    const ins = id === 'productos' && n > 0;
-    const insignia = ins && html`<span aria-hidden="true" class="insignia">${n}</span>`;
-    return html`<button class="nav" type="button" aria-current=${id === sec ? 'page' : undefined}
-      aria-label=${ins ? T.secciones.conRevisar(nombre, n) : undefined} onClick=${() => ir(ruta)}>
-      <span class="ico"><${Ico} n=${ico} />${!lado && insignia}</span><span class="t">${nombre}</span>${lado && insignia}</button>`;
-  });
+// Sin número en Productos (14-12-2026, decisiones-3 (64) punto 7): lo que hay por revisar se ve en la línea de
+// resumen de Productos.
+function Nav({ sec }) {
+  return SECCIONES.map(([id, nombre, ico, ruta]) => html`<button class="nav" type="button" aria-current=${id === sec ? 'page' : undefined}
+    onClick=${() => ir(ruta)}><span class="ico"><${Ico} n=${ico} /></span><span class="t">${nombre}</span></button>`);
 }
 
 export function logoUrl() {

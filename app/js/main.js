@@ -38,6 +38,7 @@ function pantalla(r) {
       datos: Datos.Datos, fotos: Datos.Fotos }[c];
     if (c === 'sello') return html`<${Prod.Sello} id=${b} sello=${d} />`;
     if (c === 'color') return html`<${Aj.Color} key=${b} id=${b} desde="ficha" />`;
+    if (c === 'codigo') return html`<${Aj.CodigoProducto} key=${b} id=${b} />`;
     if (c === 'fotos' && d === 'nuevas') return html`<${Nuevo.Fotos} key=${b} productoId=${b} />`;
     if (c === 'editar') return html`<${Datos.Editar} key=${d} id=${b} campo=${d} />`;
     if (pant) return html`<${pant} key=${b} id=${b} />`;
@@ -46,17 +47,20 @@ function pantalla(r) {
     if (!b) return html`<${Nuevo.Fotos} />`;
     if (b === 'lectura') return html`<${Nuevo.Lectura} key=${c} id=${c} />`;
   }
+  // Códigos de barras y Colores del aro: en Productos desde el 14-12-2026 (antes en Ajustes; esas direcciones siguen)
+  const [x, y, z, w] = a === 'ajustes' && (b === 'codigos' || b === 'colores') ? [b, c, d, e] : [a, b, c, d];
+  if (x === 'colores') return y ? html`<${Aj.Color} key=${y} id=${y} />` : html`<${Aj.Colores} />`;
+  if (x === 'codigos') {
+    if (!y) return html`<${Aj.Codigos} />`;
+    if (z === 'pasar' && w) return html`<${Aj.Pasar2} num=${y} id=${w} />`;
+    if (z === 'pasar') return html`<${Aj.Pasar} num=${y} />`;
+    if (z === 'quitar') return html`<${Aj.Quitar} num=${y} />`;
+    return html`<${Aj.Codigo} num=${y} />`;
+  }
   if (a === 'ajustes') {
     if (!b) return html`<${Aj.Ajustes} />`;
-    if (b === 'colores') return c ? html`<${Aj.Color} key=${c} id=${c} />` : html`<${Aj.Colores} />`;
     if (b === 'impresora') return c ? html`<${Impr.EditarImpresora} key=${c} campo=${c} />` : html`<${Impr.Impresora} />`;
-    if (b === 'codigos') {
-      if (!c) return html`<${Aj.Codigos} />`;
-      if (d === 'pasar' && e) return html`<${Aj.Pasar2} num=${c} id=${e} />`;
-      if (d === 'pasar') return html`<${Aj.Pasar} num=${c} />`;
-      if (d === 'quitar') return html`<${Aj.Quitar} num=${c} />`;
-      return html`<${Aj.Codigo} num=${c} />`;
-    }
+    if (b === 'prueba') return html`<${Impr.Prueba} />`;
   }
   return html`<${Imp.Elegir} />`;
 }

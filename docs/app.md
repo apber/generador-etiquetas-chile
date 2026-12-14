@@ -29,9 +29,25 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   no se repiten y `--limpiar` borra las que ya no corresponden. Se sube esa carpeta a OneDrive y la app las tiene sin
   internet. **Al cambiar la plantilla, subir `LABEL_TEMPLATE_VERSION`** (si no, quedan en uso PDF viejos) y volver a
   correr el script.
+- **Listas de Imprimir y Productos (14-12-2026, `app/js/pantallas/lista.js`):** todos los productos en una sola lista
+  alfabética y, al final y sin plegar, los que no se venden solos («Se usan en mezclas»; en Imprimir también se pueden
+  imprimir). Arriba, «Buscar producto» siempre visible (campo de búsqueda del sistema; filtra mientras se escribe, sin
+  tildes ni mayúsculas y por cualquier parte del nombre: `app/js/buscar.js`). Si un producto tiene algo por revisar, su
+  fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: datos de
+  internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
+  «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez) y, bajo el buscador, una línea de
+  resumen («2 con datos por confirmar · 20 con datos de internet · 9 sin datos») que, al tocarla, muestra solo esos.
+  La pestaña Productos ya no lleva número.
+- **Datos de internet:** una ficha cuya tabla viene de una fuente de nivel 3 o 4 (USDA u otra marca; se reconoce por la
+  fuente de la energía). Lleva la marca «Por revisar» pero no se cuenta como urgente; su ficha dice «Datos de internet»
+  y ofrece «Sacar fotos de la bolsa». Al leer las fotos, la ficha toma los datos del proveedor (también si el nombre
+  leído coincide). En «Revisa antes de imprimir», una línea por producto con datos de internet.
 - **Imprimir:** con algo elegido, «Quitar todas» arriba de la lista (sin confirmación, con «Deshacer»). En «Revisa antes de
   imprimir», cada etiqueta aparece en la hoja apenas está lista; mientras tanto su lugar es un rectángulo gris con
-  «Preparando…» (o «Falta» si no se pudo preparar) y se ve cuántas van listas. Un solo aviso por causa.
+  «Preparando…» (o «Falta» si no se pudo preparar) y se ve cuántas van listas. Un solo aviso por causa. Si la última
+  hoja tiene espacio: «Quedan 2 espacios en la hoja 2» con «Agregar 2 de [último producto]» (los espacios se calculan con
+  el largo de ese producto) y «Elegir otro producto». El botón dice «Imprimir desde el teléfono» o «Imprimir en este
+  computador».
 - **Imprimir desde el teléfono:** la app manda las hojas a la ventana de imprimir de Android, que necesita el
   complemento de la marca de la impresora (Epson Print Enabler, HP Print Service Plugin o Canon Print Service;
   `app/js/impresora-marcas.js`). La primera vez en cada teléfono, antes de la ventana de imprimir, aparece «Preparar este
@@ -40,18 +56,28 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   `navigator.userAgentData.getHighEntropyValues(['model'])`) y solo si no se reconoce se pregunta (Samsung, Xiaomi u
   otra); la de la impresora sale de `app.json` (si falta, se pregunta una vez y queda para toda la empresa). «Ya está
   listo» se guarda en el teléfono, para esa marca de impresora. Los mismos pasos están en el desplegable «¿La impresora
-  no aparece o dice «no está disponible»?» y en Ajustes → Impresora.
+  no aparece o dice «no está disponible»?» y en Ajustes → Impresora. **Wifi:** si Chrome dice que el teléfono no está
+  en wifi (`navigator.connection.type`), «Imprimir desde el teléfono» lo avisa arriba y el primer toque de «Abrir la
+  ventana de imprimir» solo recuerda conectarse (el segundo abre igual); el wifi es además el primer punto de la ayuda.
+  La app web no ve si la impresora responde.
 - **Ajustes → Impresora:** marca de la impresora, nombre de la impresora en el computador, papel y, en el teléfono,
   «Preparar este teléfono para imprimir». Se guarda en `app.json` (con «Deshacer») y avisa que conviene una hoja de prueba.
-- **Colores del aro (Ajustes → «Colores del aro»; también desde la ficha):** lista de los productos con su muestra y el
+  **Hoja de prueba de color** (`app/js/prueba-color.js`): los colores del aro de cada producto en tres intensidades
+  (A la de ahora, B y C con el croma ×1,15 y ×1,3 en OKLab) y una etiqueta completa (la que tiene más sellos), con
+  «Impresa desde: ☐ teléfono ☐ computador»; se imprime igual desde los dos para separar un problema de colores de uno
+  del camino de impresión.
+- **Código de barras (desde la ficha):** el código de cada presentación, con «Asignar el …» (el siguiente libre),
+  «Pasar a otro producto» y «Quitar el código» (los mismos avisos de Códigos de barras).
+- **Colores del aro (Productos → «Colores del aro»; también desde la ficha):** lista de los productos con su muestra y el
   nombre del color en palabras (`app/js/colores.js`); al tocar uno, una vista del aro, el color de ahora, los primeros
   colores libres de `ring_palette` y, plegados, los demás y «Otro color» (rueda de colores del sistema). Avisa si el color
   se parece al de otro producto (CIEDE2000 < 12; < 9 entre variantes de un mismo producto), si no se distingue del crema
-  o si ninguna letra se lee, y cuántas etiquetas ya se imprimieron con el color anterior. Un producto nuevo recibe el
+  o si ninguna letra se lee, y cuántas etiquetas ya se imprimieron con el color anterior; plegados, los colores que ya
+  usan otros productos. Un producto nuevo recibe el
   primer color libre. Reglas de la letra y del texto en color: `src/ring-colors.js`.
-- **Productos por completar** (`status: "pending"`): plegados al final de Productos y fuera de Imprimir; su ficha
-  ofrece «Sacar fotos de la bolsa» y, al leerlas, el producto se completa con su nombre, color y presentación. Un
-  producto nuevo cuyo nombre leído coincide con uno por completar lo completa en vez de crear otro.
+- **Productos sin datos** (`status: "pending"`): en la lista con «Sin datos» y ⚠ «Revisar» (en Imprimir, sin − ni +);
+  su ficha ofrece «Sacar fotos de la bolsa» y, al leerlas, el producto se completa con su nombre, color y presentación.
+  Un producto nuevo cuyo nombre leído coincide con uno sin datos o con datos de internet lo completa en vez de crear otro.
 - **Lectura de fotos:** siempre con los dos lectores (`app/js/lectura.js`): lo que coincide queda confirmado, lo que
   difiere queda «Dudoso» y lo leído por uno solo, «Por confirmar». Los datos críticos (alérgenos, filas obligatorias de
   la tabla, origen) que no estén confirmados y todo lo dudoso no salen en la etiqueta. Si el lector normal no está

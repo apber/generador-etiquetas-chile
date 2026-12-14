@@ -6,7 +6,8 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, pl, fecha, hora, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarSeleccion, guardarProducto, anotarImpresion, agregarParaImprimir, quitarParaImprimir } from '../datos/almacen.js';
-import { vendibles, avisos } from '../productos-info.js';
+import { avisos, listaProductos, componentes, deInternet } from '../productos-info.js';
+import { ListaProductos } from './lista.js';
 import { planHojas, hojaPdf, hojaPagina, vistaPrevia, etiquetaPdf, indicePeso } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
 import { textoAviso } from '../avisos.js';
@@ -66,9 +67,25 @@ function useHojas(l) {
   return h;
 }
 
+/** Fila de un producto en Imprimir: nombre, ⚠ «Revisar» si hace falta y − / +; sin datos no se puede imprimir. */
+function filaImprimir(p, revisar) {
+  if (p.status === 'pending') {
+    return html`<div class="item"><span class="n">${p.product_name}<span class="d">${T.lista.sinDatosFila}</span></span>${revisar}</div>`;
+  }
+  const s = sel()[p.id];
+  const n = s?.n ?? 0;
+  return html`<div class=${`item${n ? ' si' : ''}`}><span class="n">${p.product_name}</span>${revisar}
+    <span class="cont" role="group" aria-label=${p.product_name}>
+      <button type="button" aria-label=${T.imprimir.menos(p.product_name)} aria-disabled=${n ? undefined : 'true'} onClick=${() => n && poner(p.id, n - 1)}><${Ico} n="menos" /></button>
+      <output class=${n ? 'si' : ''} aria-live="polite" aria-label=${T.imprimir.cuantas(n, p.product_name)}>${n}</output>
+      <button type="button" aria-label=${T.imprimir.mas(p.product_name)} onClick=${() => poner(p.id, n + 1)}><${Ico} n="mas" /></button></span>
+    ${n > 0 && html`<span class="extra"><button type="button" class="chip" aria-label=${T.imprimir.cambiarPeso(p.product_name)}
+      onClick=${() => ir(`/imprimir/peso/${p.id}`)}>${detalle(p.id, s)} · <b>${T.imprimir.cambiar}</b></button></span>`}</div>`;
+}
+
 export function Elegir() {
   useAlmacen();
-  const prods = vendibles();
+  const hay = listaProductos().length + componentes().length > 0;
   const l = lista();
   const h = useHojas(l);
   const t = total(l);
@@ -86,7 +103,7 @@ export function Elegir() {
   };
   const resumen = t ? T.imprimir.resumen(pl(t, 'etiqueta', 'etiquetas'), h ? pl(h.hojas, 'hoja', 'hojas') : '…') : T.imprimir.tocaMas;
   return html`<${Pantalla} sec="imprimir" raiz titulo=${T.imprimir.titulo}
-    fijo=${prods.length > 0 && html`<${Btn} deshabilitado=${!t} alDeshabilitado=${() => avisar(T.imprimir.eligeUna)} onClick=${() => ir('/imprimir/revisar')}>
+    fijo=${hay && html`<${Btn} deshabilitado=${!t} alDeshabilitado=${() => avisar(T.imprimir.eligeUna)} onClick=${() => ir('/imprimir/revisar')}>
       <span>${T.imprimir.revisarImprimir}</span><small>${resumen}</small><//>`}>
     ${!tel && estado.paraImprimir.length > 0 && html`<section class="grupo"><h2>${T.imprimir.paraImprimir(estado.paraImprimir.length)}</h2>
       <div class="tarjeta lista">${estado.paraImprimir.map((tr, i) => html`<${Fila} key=${tr.id} primera=${i === 0} n=${T.imprimir.mandada}
@@ -94,20 +111,10 @@ export function Elegir() {
         onClick=${() => usarTrabajo(tr)} />`)}</div></section>`}
     ${ultima && html`<button class="tile" type="button" onClick=${repetir}><span class="ico"><${Ico} n="repetir" /></span><span class="tx">
       <span class="t">${T.imprimir.repetir}</span><span class="d">${T.imprimir.repetirD(fecha(ultima.fecha), ultima.items.map((x) => `${x.n} ${x.nombre}`).join(', ').replace(/, ([^,]*)$/, ' y $1'))}</span></span></button>`}
-    ${prods.length ? html`${t ? html`<div class="elegidas"><p class="chico" role="status">${T.imprimir.elegidas(t)}</p>
-        <${Btn} tipo="texto" onClick=${quitarTodas}>${T.imprimir.quitarTodas}<//></div>` : html`<p class="chico">${T.imprimir.elige}</p>`}
-      <ul class="tarjeta lista">${prods.map((p) => {
-        const s = sel()[p.id];
-        const n = s?.n ?? 0;
-        return html`<li key=${p.id} class=${`item${n ? ' si' : ''}`}><span class="n">${p.product_name}</span>
-          <span class="cont" role="group" aria-label=${p.product_name}>
-            <button type="button" aria-label=${T.imprimir.menos(p.product_name)} aria-disabled=${n ? undefined : 'true'} onClick=${() => n && poner(p.id, n - 1)}><${Ico} n="menos" /></button>
-            <output class=${n ? 'si' : ''} aria-live="polite" aria-label=${T.imprimir.cuantas(n, p.product_name)}>${n}</output>
-            <button type="button" aria-label=${T.imprimir.mas(p.product_name)} onClick=${() => poner(p.id, n + 1)}><${Ico} n="mas" /></button></span>
-          ${n > 0 && html`<span class="extra"><button type="button" class="chip" aria-label=${T.imprimir.cambiarPeso(p.product_name)}
-            onClick=${() => ir(`/imprimir/peso/${p.id}`)}>${detalle(p.id, s)} · <b>${T.imprimir.cambiar}</b></button></span>`}</li>`;
-      })}</ul>`
-    : html`<div class="tarjeta"><p>${T.imprimir.sinProductos}</p><${Btn} tipo="secundario" onClick=${() => ir('/productos')}>${T.imprimir.irProductos}<//></div>`}
+    ${hay && (t ? html`<div class="elegidas"><p class="chico" role="status">${T.imprimir.elegidas(t)}</p>
+        <${Btn} tipo="texto" onClick=${quitarTodas}>${T.imprimir.quitarTodas}<//></div>` : html`<p class="chico">${T.imprimir.elige}</p>`)}
+    <${ListaProductos} seccion="imprimir" fila=${filaImprimir} filaComponente=${(p) => filaImprimir(p, null)}
+      vacio=${html`<div class="tarjeta"><p>${T.imprimir.sinProductos}</p><${Btn} tipo="secundario" onClick=${() => ir('/productos')}>${T.imprimir.irProductos}<//></div>`} />
   <//>`;
 }
 
@@ -177,7 +184,7 @@ export function Peso({ id, desde }) {
           : html`<p>${T.peso.noQuedan}</p>`}
         <${Btn} tipo="secundario" chico onClick=${() => crearPresentacion(null)}>${T.peso.dejarSin}<//></div></div>`}
     ${codigo === 'sin' && html`<div class="info"><${Ico} n="info" /><div><p>${T.peso.sinCodigo(gramos(peso))}</p>
-      <button type="button" class="btn texto" onClick=${() => ir('/ajustes/codigos')}>${T.peso.verCodigos}</button></div></div>`}
+      <button type="button" class="btn texto" onClick=${() => ir('/codigos')}>${T.peso.verCodigos}</button></div></div>`}
     ${vars.map((v) => html`<div class="grupo" key=${v.componente}><h2 id=${`t-${v.componente}`}>${T.peso.pasasT}</h2>
       <div class="tarjeta lista" role="radiogroup" aria-labelledby=${`t-${v.componente}`}>
         ${v.opciones.map((o, i) => {
@@ -270,10 +277,20 @@ export function Revisar() {
   const faltan = prep.problemas;
   const listoPdf = prep.listo && !faltan.length;
   const imprimir = () => ir(tel ? '/imprimir/telefono' : '/imprimir/pc');
+  // Rellenar la hoja (14-12-2026, opción A): los espacios libres se calculan con el largo del último producto, el
+  // mismo que se ofrece agregar
+  const ultimo = l[l.length - 1];
+  const rellenar = async () => {
+    const antes = sel();
+    const n = h.libres;
+    await poner(ultimo.id, ultimo.n + n);
+    avisar(T.revisar.agregadas(n, nombre(ultimo.id)), () => guardarSeleccion(antes));
+  };
   return html`<${Pantalla} sec="imprimir" titulo=${T.revisar.titulo}
     cab=${html`<${Cab} volver="/imprimir" etiquetaVolver="Volver a elegir los productos" donde=${T.imprimir.titulo} />`}>
     ${conAviso.map(({ it, a }) => html`<${Nota} key=${it.id} accion=${T.avisos.confirmar} onAccion=${() => ir(`/productos/${it.id}/datos`)}>
       ${`${nombre(it.id)} sale sin la línea «${a.code === 'missing_origin' ? 'Origen' : 'Puede contener'}» hasta que la confirmes.`}<//>`)}
+    ${l.filter((it) => deInternet(it.id)).map((it) => html`<${Nota} key=${`i-${it.id}`}>${T.revisar.internet(nombre(it.id))}<//>`)}
     ${!l.length ? html`<p class="chico">${T.revisar.nada}</p>` : html`<ul class="tarjeta lista">${l.map((it, i) => html`<li key=${it.id}>
       <${Fila} primera=${i === 0} n=${nombre(it.id)} d=${T.revisar.linea(pl(it.n, 'etiqueta', 'etiquetas'), gramos(it.peso), textoVariante(estado.products.get(it.id), it.variante))}
         onClick=${() => ir(`/imprimir/peso/${it.id}/revisar`)} /></li>`)}</ul>`}
@@ -282,10 +299,14 @@ export function Revisar() {
     ${h?.plan && html`<div class="grupo"><h2>${T.revisar.asi}</h2>
       <div class="hojas">${h.plan.pages.map((pg, i) => html`<div class="hoja" key=${i}>
         <${Miniatura} pagina=${pg} vistas=${vistas} plan=${h.plan} items=${h.items} lista=${(id) => prep.hechas.includes(id)} fallo=${(id) => faltan.some((f) => f.id === id)} /><span>${T.revisar.hoja(i + 1, pl(pg.items.length, 'etiqueta', 'etiquetas'))}</span></div>`)}</div>
-      <p class="chico">${h.libres ? T.revisar.caben(h.hojas, h.libres) : T.revisar.llenas}</p></div>`}
+      ${h.libres && ultimo ? html`<div class="tarjeta rellenar"><p><b>${T.revisar.quedan(h.libres, h.hojas)}</b></p>
+        <${Btn} tipo="secundario" ico="mas" onClick=${rellenar}>${T.revisar.agregar(h.libres, nombre(ultimo.id))}<//>
+        <${Btn} tipo="texto" onClick=${() => ir('/imprimir')}>${T.revisar.otroProducto}<//></div>`
+      : html`<p class="chico">${T.revisar.llenas}</p>`}</div>`}
     ${!h?.plan && l.length > 0 && html`<div class="grupo"><h2>${T.revisar.asi}</h2><div class="hojas"><div class="hoja"><span class="pag hueco-hoja" aria-hidden="true"></span></div></div></div>`}
     ${!prep.listo && l.length > 0 && html`<p class="chico" role="status">${T.revisar.preparandoN(listasDe(l, prep.hechas), t)}</p>`}
-    <${Btn} ico="imp" deshabilitado=${!listoPdf || !t} onClick=${imprimir}>${T.revisar.imprimir(h ? pl(h.hojas, 'hoja', 'hojas') : '')}<//>
+    <${Btn} ico="imp" deshabilitado=${!listoPdf || !t} onClick=${imprimir}><span class="dos-lineas"><span>${tel ? T.revisar.imprimirTel : T.revisar.imprimirPc}</span>
+      ${h?.hojas > 0 && html`<small>${`${pl(h.hojas, 'hoja', 'hojas')} carta`}</small>`}</span><//>
     <${Btn} tipo="secundario" ico=${tel ? 'compartir' : 'guardar'} deshabilitado=${!listoPdf || !t} onClick=${() => (tel ? compartirPdf() : guardarPdf())}>
       ${tel ? T.revisar.compartir : T.revisar.guardarPdf}<//>
   <//>`;
@@ -328,9 +349,36 @@ async function anotar(dispositivo) {
   });
 }
 
+/**
+ * Sin wifi (14-12-2026, opción C): Chrome en Android dice el tipo de conexión (navigator.connection.type). Si dice
+ * otra cosa que wifi, la hoja no llega a la impresora. Otros navegadores no lo dicen: entonces no se avisa.
+ */
+function useSinWifi() {
+  const c = navigator.connection;
+  const leer = () => Boolean(c?.type) && !['wifi', 'ethernet', 'unknown'].includes(c.type);
+  const [sin, setSin] = useState(leer());
+  useEffect(() => {
+    if (!c?.addEventListener) return undefined;
+    const f = () => setSin(leer());
+    c.addEventListener('change', f);
+    return () => c.removeEventListener('change', f);
+  }, []);
+  return sin;
+}
+
 export function Telefono() {
   const [ocupado, setOcupado] = useState(false);
+  const sinWifi = useSinWifi();
+  const avisado = useRef(false);
+  const notaWifi = useRef(null);
   const abrir = async () => {
+    // Sin wifi: el primer toque solo avisa (la nota queda arriba); el segundo abre igual la ventana
+    if (sinWifi && !avisado.current) {
+      avisado.current = true;
+      notaWifi.current?.scrollIntoView({ block: 'center' });
+      avisar(T.telefono.sinWifiBarra);
+      return;
+    }
     setOcupado(true);
     try {
       const l = lista();
@@ -351,6 +399,7 @@ export function Telefono() {
   };
   return html`<${Pantalla} sec="imprimir" titulo=${T.telefono.titulo}
     cab=${html`<${Cab} volver="/imprimir/revisar" etiquetaVolver="Volver a Revisa antes de imprimir" donde=${T.revisar.titulo} />`}>
+    ${sinWifi && html`<div ref=${notaWifi} class="nota" role="alert"><${Ico} n="alerta" /><span class="tx">${T.telefono.sinWifi}</span></div>`}
     <p>${T.telefono.papel}</p>
     <p>${T.telefono.elige}</p>
     <dl class="tarjeta ajustes">${T.telefono.ajustes.map(([k, v, n]) => html`<div class="ajuste" key=${k}><dt>${k}</dt><dd>${v}</dd>
@@ -373,14 +422,20 @@ export function Telefono() {
 let hojaAnterior = [];
 async function imprimirPagina(l) {
   const { plan, etiquetas } = await hojaPagina(l);
+  await imprimirSecciones({ paper: plan.paper, css: sheetCss(plan), html: sheetSections(plan, etiquetas) });
+  return plan.pages.length;
+}
+
+/** Abre la ventana de imprimir con estas páginas (también la hoja de prueba de color, 14-12-2026). */
+export async function imprimirSecciones({ paper, css, html: secciones }) {
   hojaAnterior.forEach((e) => e.remove());
   const host = document.createElement('div');
   host.className = 'imprimir-hoja';
   host.setAttribute('aria-hidden', 'true');
   const sombra = host.attachShadow({ mode: 'open' });
-  sombra.innerHTML = `<style>:host{all:initial;display:block}${sheetCss(plan)}</style>${sheetSections(plan, etiquetas)}`;
+  sombra.innerHTML = `<style>:host{all:initial;display:block}${css}</style>${secciones}`;
   const pagina = document.createElement('style');   // @page solo vale en el documento, no dentro de la sombra
-  pagina.textContent = `@media print{@page{size:${plan.paper.width}mm ${plan.paper.height}mm;margin:0}`
+  pagina.textContent = `@media print{@page{size:${paper.width}mm ${paper.height}mm;margin:0}`
     + 'html,body{height:auto !important;background:#FFFFFF !important}}';
   document.head.appendChild(pagina);
   document.body.appendChild(host);
@@ -390,7 +445,6 @@ async function imprimirPagina(l) {
   await document.fonts.ready;
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   window.print();
-  return plan.pages.length;
 }
 
 export function Pc() {
@@ -468,6 +522,7 @@ export function Listo() {
 export function Ayuda() {
   const A = T.ayuda;
   return html`<${Pantalla} sec="imprimir" titulo=${A.titulo} cab=${html`<${Cab} volver="/imprimir/listo" donde=${T.listo.titulo} />`}>
+    <div class="tarjeta"><h2>${A.wifiT}</h2><p>${esTelefono() ? A.wifiTelD : A.wifiPcD}</p></div>
     ${esTelefono() && html`<div class="tarjeta"><h2>${A.noApareceT}</h2><p>${A.noApareceD}</p>
       <${Btn} tipo="secundario" onClick=${() => ir('/imprimir/preparar/ayuda')}>${A.preparar}<//></div>`}
     ${[[A.chicasT, A.chicasD], [A.oscurasT, esTelefono() ? A.oscurasTelD : A.oscurasD], [A.corridasT, A.corridasD]].map(([t, d]) => html`<div class="tarjeta" key=${t}><h2>${t}</h2><p>${d}</p></div>`)}

@@ -248,3 +248,39 @@ body{background:#F8F3E8}
 .elegidas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px}
 .elegidas .chico{margin:0}
 .app .elegidas .btn{width:auto;flex:none}
+/* Listas de Imprimir y Productos (14-12-2026): buscador, línea de resumen, ⚠ «Revisar» por fila y su tarjeta */
+.tarjeta.lista>.prod{border-top:1.5px solid var(--sup2)}
+.tarjeta.lista>.prod:first-child{border-top:0}
+.prod>.item{border-top:0}
+.prod-fila{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.prod-btn{display:flex;align-items:center;gap:12px;flex:1 1 170px;min-width:0;min-height:calc(56px * var(--ts,1));padding:10px 0}
+.prod-btn .n{flex:1;min-width:0;font-weight:700;overflow-wrap:anywhere}
+.prod-btn>svg{color:var(--texto2)}
+.item .n .d{display:block;font-weight:400;color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
+.revisar{display:inline-flex;align-items:center;gap:6px;flex:none;min-height:48px;min-width:48px;padding:0 14px 0 10px;border-radius:999px;font-weight:700;font-size:calc(15px * var(--ts,1));line-height:calc(20px * var(--ts,1))}
+.app .revisar{background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
+.revisar svg.i{width:calc(20px * var(--ts,1));height:calc(20px * var(--ts,1));stroke-width:2.8;color:var(--aviso)}
+.app .revisar[aria-expanded="true"]{background:var(--sup);border-width:3px;padding:0 12.5px 0 8.5px}
+.rev-tarjeta{display:flex;flex-direction:column;gap:12px;margin:0 0 12px;padding:14px 16px;border-radius:var(--r-medio);background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
+.rev-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
+.rev-item p{flex:1 1 200px;min-width:0;font-weight:600}
+.buscar-caja{position:relative;display:flex;align-items:center}
+.buscar-caja svg.i{position:absolute;left:14px;color:var(--texto2);pointer-events:none}
+.app .campo.buscar input{padding-left:calc(16px + 30px * var(--ts,1))}
+.resumen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:calc(56px * var(--ts,1));padding:10px 14px;border-radius:var(--r-medio);font-weight:600;text-align:left}
+.app .resumen{background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
+.resumen svg.i{color:var(--aviso);stroke-width:2.8}
+.resumen .tx{flex:1 1 180px;min-width:0}
+.resumen .ver{font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
+.app .resumen[aria-pressed="true"]{border-width:3px}
+.filtro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;padding:4px 4px 4px 14px;border-radius:var(--r-medio);background:var(--sup2);font-weight:600}
+.app .filtro .btn{width:auto;flex:none}
+.rellenar{gap:8px}
+.dos-lineas{display:flex;flex-direction:column;align-items:center}
+.dos-lineas small{font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--sobre-accion-2)}
+.app .btn[aria-disabled="true"] .dos-lineas small{color:var(--texto2)}
+.aviso-cerrar{align-items:flex-start}
+.aviso-cerrar .tx{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.aviso-cerrar .tx .btn{width:auto;padding:0}
+.app .cerrar{display:grid;place-items:center;width:48px;height:48px;margin:-12px -12px -12px 0;border-radius:var(--r-chico);flex:none;color:var(--texto)}
+.app dd.numero{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
