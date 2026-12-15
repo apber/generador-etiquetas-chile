@@ -16,8 +16,7 @@ export function cleanMayContain(contains, mayContain) {
 
 /** Printed names (Spanish by default) for a list of ids. Unknown ids are returned as they are. */
 export function allergenNames(ids, containsIds, index, lang = 'es') {
-  // Only a specific tree nut makes the generic one «otros» (14-12-2026: with the generic alone, e.g. Chilean hazelnut, it stays «frutos de cáscara»)
-  const containsTreeNut = containsIds.some((id) => index.get(id)?.group === 'tree_nuts' && !index.get(id)?.generic);
+  const containsTreeNut = containsIds.some((id) => index.get(id)?.group === 'tree_nuts');
   return ids.map((id) => {
     const a = index.get(id);
     if (!a) return id;
