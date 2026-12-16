@@ -5,12 +5,16 @@ main = "index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 keep_vars = true
+# Sin keep_names, wrangler agrega llamadas a __name(…) dentro de las funciones, y layoutLabel viaja como texto a la página
+# del navegador, donde __name no existe: ninguna etiqueta se podría preparar (test/worker-bundle.test.js lo revisa).
+keep_names = false
 browser = { binding = "BROWSER" }
 rules = [{ type = "Data", globs = ["**/*.woff2"], fallthrough = true }]
 
 [env.produccion]
 name = "etiquetas-api"
 keep_vars = true
+keep_names = false
 browser = { binding = "BROWSER" }
 
 # Registros del servidor en el panel de Cloudflare (Observability), en las dos copias

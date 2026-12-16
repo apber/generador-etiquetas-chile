@@ -128,6 +128,7 @@ export default {
       if (ruta === '/api/etiqueta') return await etiqueta(req, env, h);
       return json({ error: 'No existe' }, 404, h);
     } catch (e) {
+      console.error(`Error en ${ruta}:`, e?.stack ?? String(e));   // queda en los registros de Cloudflare (Observability)
       return json({ error: 'Error del servidor', detalle: String(e.message ?? e) }, 500, h);
     }
   },
