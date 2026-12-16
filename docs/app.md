@@ -10,7 +10,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   archivos que usa Node: `company.json`, `products/<id>.json`, `marca/assets.json` y sus imágenes, más lo que agrega la
   app: `app.json` (opcional, p. ej. `{ "impresora": "Nombre de la impresora en Windows", "papel": "papel fotográfico autoadhesivo",
   "marcaImpresora": "epson" }`; se cambia en Ajustes → Impresora), `etiquetas/`, `registro/impresiones.json`,
-  `para-imprimir/`, `fotos/<id>/` y `lecturas/<id>/`. La sincronización (`app/js/datos/onedrive.js`) sube lo cambiado y
+  `para-imprimir/`, `fotos/<id>/`, `lecturas/<id>/` y `pedidos/<id>.json` (datos que alguien debe completar); opcional,
+  `referencias/alimentos.json` (alimentos revisados propios, con el formato de `data/reference-foods.json`). La sincronización (`app/js/datos/onedrive.js`) sube lo cambiado y
   baja lo nuevo (consulta delta de Microsoft Graph).
   **Primera vez:** si la carpeta de OneDrive no existe o está vacía, la app ofrece «Cargar los datos desde un archivo»:
   se elige la copia de la carpeta (.zip; `src/zip-read.js`) y la app la guarda y la sube (OneDrive crea la carpeta).
@@ -23,6 +24,15 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   servidor (`src/render/label-pdf.js`); al hacerse una nueva, se borra la anterior de esa presentación. La hoja la arma
   el dispositivo sin internet (`src/sheet/compose-pdf.js`, pdf-lib) con el mismo plan que `npm run sheet`. La vista
   previa usa la etiqueta hecha o, si no hay, la maqueta en el mismo dispositivo.
+- **Etiqueta de respaldo (16-12-2026):** si el servidor falla, se acabó su límite o no hay internet, se imprime la
+  etiqueta maquetada en el dispositivo (la hoja va como página, también en el computador; el PDF no está disponible). No
+  se guarda: la próxima vez se vuelve a pedir la del servidor. Revisar lo dice en un solo aviso corto con «Intentar de
+  nuevo» y «Ver el detalle» (la causa y lo que respondió el servidor). test/app-flujos.test.js comprueba que elige la
+  misma variante y el mismo largo que la del servidor.
+- **Un navegador para varias etiquetas:** el plan gratis de Cloudflare deja abrir uno cada 20 s y da 10 minutos al día.
+  La app dice cuántas faltan (`quedan`) y el servidor deja el navegador abierto para la siguiente; la última lo cierra.
+  Si hay que esperar, el servidor responde 429 con `code: "espera"` y los segundos, y la app reintenta sola (hasta 3
+  veces); con `code: "limite_dia"` usa la de respaldo.
 - **Etiquetas por adelantado:** `node scripts/preparar-etiquetas.mjs <carpeta> [ids…] [--rehacer] [--limpiar]` hace en
   este computador las etiquetas de todas las presentaciones de los productos activos (y de cada variante de una mezcla
   con ficha) con la misma clave y el mismo PDF que el servidor, y las deja en `<carpeta>/etiquetas/`; las que ya están
@@ -35,13 +45,31 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   tildes ni mayúsculas y por cualquier parte del nombre: `app/js/buscar.js`). Si un producto tiene algo por revisar, su
   fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: datos de
   internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
-  «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez) y, bajo el buscador, una línea de
-  resumen («2 con datos por confirmar · 20 con datos de internet · 9 sin datos») que, al tocarla, muestra solo esos.
-  La pestaña Productos ya no lleva número.
+  «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez), un cuadro con el resumen («2 con
+  datos por confirmar · 20 con datos de internet · 9 sin datos») y, junto al buscador, **«Filtros»** (16-12-2026): se
+  abre bajo el buscador; con un filtro puesto el botón queda relleno y suma una ✕ que lo quita. La pestaña Productos ya
+  no lleva número. En Imprimir, cada fila lleva su peso («100 g ▾») a la izquierda de − y +.
+- **«El proveedor no lo dice»:** el producto conserva ⚠ con «Cambiar» en la lista y en la ficha, sin sumar al resumen.
+- **Completar al imprimir (16-12-2026):** si a una etiqueta le falta «Contiene», «Puede contener» u «Origen», Revisar lo
+  resuelve en la misma pantalla con «Completar»; y quien llega a un producto desde Imprimir ve «Ir a imprimir»
+  (`app/js/vuelta.js`).
 - **Datos de internet:** una ficha cuya tabla viene de una fuente de nivel 3 o 4 (USDA u otra marca; se reconoce por la
   fuente de la energía). Lleva la marca «Por revisar» pero no se cuenta como urgente; su ficha dice «Datos de internet»
   y ofrece «Sacar fotos de la bolsa». Al leer las fotos, la ficha toma los datos del proveedor (también si el nombre
-  leído coincide). En «Revisa antes de imprimir», una línea por producto con datos de internet.
+  leído coincide) y la tabla de internet queda guardada en `nutrition_reference`. En «Revisa antes de imprimir», una línea
+  por producto con datos de internet.
+- **«Rellenar con datos de internet» (16-12-2026, `src/reference/`):** para un producto sin datos o con filas que faltan en
+  la tabla (nunca cambia un dato del proveedor). Primero, la biblioteca de alimentos revisados (`data/reference-foods.json`,
+  USDA SR28, dominio público; se rearma con `scripts/reference-foods.mjs`), que funciona sin internet. Si no está, el
+  servidor busca en USDA FoodData Central y compara con Open Food Facts: se acepta si al menos otra tabla independiente,
+  del mismo alimento y en la misma forma, no difiere más de 15 % (o 1,5 g); una copia idéntica no cuenta. Open Food Facts
+  (ODbL) solo sirve para comparar: sus valores no se guardan. Sin consenso no se rellena: fotos de la bolsa o «Pedir que lo
+  completen» (`pedidos/<id>.json`). El origen nunca se inventa; «Puede contener» toma lo que más declaran los otros
+  productos de la empresa.
+- **Receta de una mezcla (16-12-2026, `app/js/pantallas/receta.js`):** se escriben gramos y la app los pasa a porcentaje.
+  Desde la ficha se guarda; desde Imprimir (en el peso, o en una mezcla sin receta) se puede usar solo esta vez, sin
+  cambiar la ficha. Por ingrediente, la tabla del proveedor viene elegida y se puede usar la de internet (`table:
+  "reference"`); los ingredientes, alérgenos y origen son siempre los de la ficha.
 - **Imprimir:** con algo elegido, «Quitar todas» arriba de la lista (sin confirmación, con «Deshacer»). En «Revisa antes de
   imprimir», cada etiqueta aparece en la hoja apenas está lista; mientras tanto su lugar es un rectángulo gris con
   «Preparando…» (o «Falta» si no se pudo preparar) y se ve cuántas van listas. Un solo aviso por causa. Si la última
@@ -120,7 +148,11 @@ de salida `dist`, rama `main` (dev) o `produccion`. Variables de entorno del pro
 `npx wrangler deploy -c worker/wrangler.toml --env=""` (dev, rama `main`) o
 `npx wrangler deploy -c worker/wrangler.toml --env produccion` (rama `produccion`). Usa Browser Rendering (plan
 gratis: 10 minutos al día). Variables: `MS_CLIENT_ID`, `CUENTAS` (correos de las cuentas permitidas, separados por
-coma), `ORIGENES` (dirección de la app, p. ej. `https://xxx.pages.dev`); secreto: `GEMINI_API_KEY`.
+coma), `ORIGENES` (dirección de la app, p. ej. `https://xxx.pages.dev`); secretos: `GEMINI_API_KEY` y, opcional,
+`USDA_API_KEY` (gratis, https://fdc.nal.usda.gov/api-key-signup; sin ella solo se rellena desde la biblioteca).
+**`keep_names = false` en `worker/wrangler.toml` es necesario:** la plantilla viaja como texto a la página del navegador y
+wrangler le agregaba llamadas que ahí no existen (test/worker-bundle.test.js lo revisa). Los errores quedan en los
+registros del Worker.
 
 **Microsoft (OneDrive):** registrar una app en Microsoft Entra (portal de Azure, gratis; pide una cuenta de Azure) con
 «Solo cuentas personales de Microsoft», plataforma **«Aplicaciones móviles y de escritorio»** (no «Aplicación de página

@@ -1,7 +1,7 @@
 // App de etiquetas: arranque y direcciones (#/…). La app abre en Imprimir (ronda 4b).
 import { html, render, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { T } from '../textos.js';
-import { estado, cargar, useAlmacen, importar, suscribir } from './datos/almacen.js';
+import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion } from './datos/almacen.js';
 import { ENTORNO, conOneDrive } from './config.js';
 import { entrar, terminarEntrada, sesionGuardada } from './datos/sesion.js';
 import { iniciarSincronizacion, sincronizar, sincronizarLuego } from './datos/onedrive.js';
@@ -14,6 +14,10 @@ import * as Aj from './pantallas/ajustes.js';
 import * as Nuevo from './pantallas/nuevo.js';
 import * as Datos from './pantallas/datos.js';
 import * as Impr from './pantallas/impresora.js';
+import * as Int from './pantallas/internet.js';
+import * as Rec from './pantallas/receta.js';
+import { anotarRuta } from './vuelta.js';
+import { vistaPrevia } from './etiquetas.js';
 
 const ruta = () => (location.hash.replace(/^#/, '') || '/imprimir').split('?')[0];
 
@@ -23,6 +27,7 @@ function pantalla(r) {
   if (a === 'imprimir') {
     if (!b) return html`<${Imp.Elegir} />`;
     if (b === 'revisar') return html`<${Imp.Revisar} />`;
+    if (b === 'receta') return html`<${Rec.UnaVez} key=${c} id=${c} desde=${d} />`;
     if (b === 'peso') return html`<${Imp.Peso} key=${c} id=${c} desde=${d} />`;
     // La primera vez en este teléfono (o con otra marca de impresora), antes de imprimir: preparar el teléfono
     if (b === 'telefono') return Impr.telefonoListo() ? html`<${Imp.Telefono} />` : html`<${Impr.Preparar} desde="imprimir" />`;
@@ -35,7 +40,7 @@ function pantalla(r) {
     if (!b) return html`<${Prod.Lista} />`;
     if (!c) return html`<${Prod.Ficha} id=${b} />`;
     const pant = { etiqueta: Prod.Etiqueta, grande: Prod.Grande, lleva: Prod.Lleva, eliminar: Prod.Eliminar, nombre: Prod.Nombre,
-      datos: Datos.Datos, fotos: Datos.Fotos }[c];
+      datos: Datos.Datos, fotos: Datos.Fotos, internet: Int.Internet, receta: Rec.Guardada }[c];
     if (c === 'sello') return html`<${Prod.Sello} id=${b} sello=${d} />`;
     if (c === 'color') return html`<${Aj.Color} key=${b} id=${b} desde="ficha" />`;
     if (c === 'codigo') return html`<${Aj.CodigoProducto} key=${b} id=${b} />`;
@@ -113,7 +118,7 @@ function App() {
   const [r, setR] = useState(ruta());
   const [inicio, setInicio] = useState({ error: null, trayendo: null });
   useEffect(() => {
-    const f = () => { setR(ruta()); window.scrollTo(0, 0); };
+    const f = () => { anotarRuta(ruta()); setR(ruta()); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
@@ -146,6 +151,7 @@ function App() {
 
 async function arrancar() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  anotarRuta(ruta());
   await cargar();
   // Sincronizar tras un cambio de datos o un archivo nuevo; no tras un cambio de la vista (el estado de la propia
   // sincronización), que la volvía a lanzar cada 2 s sin fin (18-11-2026).
@@ -157,4 +163,4 @@ async function arrancar() {
 arrancar();
 
 // Para las pruebas automáticas (Playwright): cargar datos sin pasar por OneDrive
-window.__etiquetas = { importar, estado, ir };
+window.__etiquetas = { importar, estado, ir, guardarSeleccion, vistaPrevia };   // para las pruebas (test/app-flujos.test.js)

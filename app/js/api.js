@@ -4,13 +4,15 @@ import { ENTORNO } from './config.js';
 import { tokenParaServidor } from './datos/sesion.js';
 
 export class ErrorServidor extends Error {
-  constructor(code, message, status) { super(message); this.code = code; this.status = status; }
+  constructor(code, message, status, info = {}) { super(message); this.code = code; this.status = status; this.info = info; }
 }
 
 const base = () => {
   if (ENTORNO.api == null) throw new ErrorServidor('sin_servidor', 'Esta versión de prueba no tiene servidor.');
   return ENTORNO.api;
 };
+
+const ESPERA_MAX = 90_000;   // una etiqueta tarda ≈ 8 s; más de esto, el servidor no va a responder
 
 async function cabeceras() {
   const h = { 'Content-Type': 'application/json' };
@@ -23,15 +25,20 @@ async function pedir(ruta, cuerpo, { signal } = {}) {
   if (!navigator.onLine) throw new ErrorServidor('sin_conexion', 'Sin conexión a internet.');
   let r;
   try {
-    r = await fetch(`${base()}${ruta}`, { method: 'POST', headers: await cabeceras(), body: JSON.stringify(cuerpo), signal });
+    r = await fetch(`${base()}${ruta}`, { method: 'POST', headers: await cabeceras(), body: JSON.stringify(cuerpo), signal: signal ?? AbortSignal.timeout(ESPERA_MAX) });
   } catch (e) {
-    if (e.name === 'AbortError') throw e;
+    if (e.name === 'AbortError' || e instanceof ErrorServidor) throw e;
+    if (e.name === 'TimeoutError') throw new ErrorServidor('servidor', 'El servidor no respondió a tiempo.');
     throw new ErrorServidor('sin_conexion', 'No se pudo conectar con el servidor.');
   }
-  if (r.status === 401 || r.status === 403) throw new ErrorServidor('sin_permiso', 'El servidor no reconoce la cuenta.', r.status);
-  if (r.status === 429) throw new ErrorServidor('limite', 'Se alcanzó el límite de hoy.', r.status);
-  if (!r.ok) throw new ErrorServidor('servidor', `El servidor respondió ${r.status}.`, r.status);
-  return r;
+  if (r.ok) return r;
+  // El servidor dice por qué (code) y el detalle técnico: se conservan para mostrarlos y para revisarlos
+  const info = await r.json().catch(() => ({}));
+  const detalle = `El servidor respondió ${r.status}${info.detalle ? `: ${info.detalle}` : info.error ? `: ${typeof info.error === 'string' ? info.error : ''}` : ''}`;
+  if (r.status === 401 || r.status === 403) throw new ErrorServidor('sin_permiso', detalle, r.status, info);
+  if (info.code === 'espera') throw new ErrorServidor('espera', detalle, r.status, info);
+  if (r.status === 429) throw new ErrorServidor('limite', detalle, r.status, info);
+  throw new ErrorServidor('servidor', detalle, r.status, info);
 }
 
 const deBase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer;
@@ -42,6 +49,8 @@ export const api = {
     const j = await (await pedir('/api/etiqueta', cuerpo)).json();
     return { pdf: deBase64(j.pdf), html: j.html, result: j.result };
   },
+  /** Datos de internet de un alimento por su nombre: { status, food?, detail? } (src/reference/search.js). */
+  async referencia(nombre) { return (await pedir('/api/referencia', { nombre })).json(); },
   /** fetch para src/reading/gemini.js: la misma llamada a Gemini, pero por el servidor (que tiene la clave). */
   geminiFetch: async (url, init) => {
     const u = new URL(url);

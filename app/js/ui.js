@@ -43,6 +43,9 @@ export function Nota({ children, accion, onAccion }) {
     ${accion && html`<button class="pastilla" type="button" onClick=${onAccion}>${accion}</button>`}</div>`;
 }
 
+/** Detalle técnico plegado bajo un aviso (para quien ayuda a resolverlo). */
+export const Detalle = ({ children }) => html`<details class="detalle"><summary>${T.internet.detalle}</summary><p>${children}</p></details>`;
+
 export const Info = ({ children }) => html`<div class="info"><${Ico} n="info" /><p>${children}</p></div>`;
 
 /** Interruptor Va / No va. */

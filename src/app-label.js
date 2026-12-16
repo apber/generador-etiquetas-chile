@@ -38,10 +38,15 @@ export const labelParts = (p) => ({ highlight: true, follow_us: true, ...(p?.lab
 
 /**
  * Datos de la etiqueta de una presentación. store: { company, products (ya filtradas con filterForLabel), catalog }.
- * pedido: { peso, variante: { componente: alternativa } }. Sin peso: la primera presentación.
+ * pedido: { peso, variante: { componente: alternativa }, receta: { components } }. Sin peso: la primera presentación.
+ * receta: la de una mezcla «solo esta vez» (no se guarda en la ficha; 16-12-2026).
  */
-export function appLabelData(store, id, { peso, variante } = {}) {
-  const p = store.products.get(id);
+export function appLabelData(store, id, { peso, variante, receta } = {}) {
+  let p = store.products.get(id);
+  if (receta && p?.type === 'mix') {
+    p = withRecipe(p, receta);
+    store = { ...store, products: new Map([...store.products, [id, p]]) };
+  }
   const i = peso == null ? 0 : (p.presentations ?? []).findIndex((x) => x.net_weight_g === peso);
   const pedido = { productId: id, presentation: Math.max(0, i) };
   if (i < 0) pedido.netWeightG = peso;
@@ -50,6 +55,14 @@ export function appLabelData(store, id, { peso, variante } = {}) {
   if (d.incomplete) return d;
   if (!labelParts(p).highlight) d.front = { ...d.front, highlight: [] };
   return d;
+}
+
+/** Porción de una mezcla que todavía no tiene la suya (la de las fichas de frutos secos: ¼ taza). */
+export const MIX_SERVING = { g: 30, household_measure: '¼ taza' };
+/** Una mezcla con esta receta: deja de estar «sin datos» (los pone cada ingrediente). */
+export function withRecipe(p, receta) {
+  return { ...p, status: p.status === 'pending' ? 'active' : p.status, recipe: { components: receta.components },
+    nutrition: { serving: p.nutrition?.serving ?? MIX_SERVING } };
 }
 
 /** La empresa como la ve la plantilla (sin Síguenos si el producto lo quitó). */
@@ -89,7 +102,7 @@ export async function labelKey(labelData, company, brand) {
 }
 
 /** Lo que se guarda junto al PDF (etiquetas/<clave>.json). */
-export function labelMeta({ productId, peso, variante, html, result, fecha }) {
-  return { producto: productId, peso, variante: variante && Object.keys(variante).length ? variante : {}, plantilla: LABEL_TEMPLATE_VERSION,
-    fecha, html, result };
+export function labelMeta({ productId, peso, variante, receta = null, html, result, fecha }) {
+  return { producto: productId, peso, variante: variante && Object.keys(variante).length ? variante : {},
+    ...(receta ? { receta } : {}), plantilla: LABEL_TEMPLATE_VERSION, fecha, html, result };
 }

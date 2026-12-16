@@ -3,14 +3,15 @@
 // y ayuda. La hoja la arma el dispositivo con la etiqueta guardada de cada producto.
 import { html, useEffect, useState, useRef } from '../../vendor/preact-htm.js';
 import { T } from '../../textos.js';
-import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, pl, fecha, hora, gramos } from '../ui.js';
+import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, Detalle, ir, avisar, pl, fecha, hora, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarSeleccion, guardarProducto, anotarImpresion, agregarParaImprimir, quitarParaImprimir } from '../datos/almacen.js';
-import { avisos, listaProductos, componentes, deInternet } from '../productos-info.js';
+import { listaProductos, componentes, faltaCompletar, conInternet } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
-import { planHojas, hojaPdf, hojaPagina, vistaPrevia, etiquetaPdf, indicePeso } from '../etiquetas.js';
+import { planHojas, hojaPdf, hojaPagina, vistaPrevia, prepararLista, conPdf, indicePeso } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
-import { textoAviso } from '../avisos.js';
+import { EditorCampo, nombreLinea, valorLinea, confirmarCampo, proveedorNoDice } from './datos.js';
+import { textoReceta } from './receta.js';
 import { nextFreeBarcode } from '../../../src/barcodes.js';
 import { labelBox } from '../../../src/sheet/plan.js';
 import { sheetCss, sheetSections } from '../../../src/sheet/page.js';
@@ -29,12 +30,12 @@ export function porDefecto(id) {
 }
 const sel = () => estado.seleccion;
 export const lista = () => Object.entries(sel()).filter(([id, s]) => s.n > 0 && estado.products.has(id))
-  .map(([id, s]) => ({ id, n: s.n, peso: s.peso, variante: s.variante ?? {} }))
+  .map(([id, s]) => ({ id, n: s.n, peso: s.peso, variante: s.variante ?? {}, ...(s.receta ? { receta: s.receta } : {}) }))
   .sort((a, b) => nombre(a.id).localeCompare(nombre(b.id), 'es'));
 const total = (l) => l.reduce((s, x) => s + x.n, 0);
 /** Selección con las cantidades de una impresión anterior o de un trabajo (los productos que ya no están se saltan). */
 const seleccionDe = (items) => Object.fromEntries(items.filter((it) => estado.products.has(it.id))
-  .map((it) => [it.id, { n: it.n, peso: it.peso, variante: it.variante ?? {} }]));
+  .map((it) => [it.id, { n: it.n, peso: it.peso, variante: it.variante ?? {}, ...(it.receta ? { receta: it.receta } : {}) }]));
 
 async function poner(id, n) {
   const s = { ...sel() };
@@ -53,7 +54,9 @@ function opcionesVariante(p) {
     .map((c) => ({ componente: c.product, opciones: [c.product, ...c.alternatives] }));
 }
 const textoVariante = (p, variante) => opcionesVariante(p).map((o) => (estado.products.get(variante?.[o.componente] ?? o.componente)?.product_name ?? '').toLowerCase()).filter(Boolean).join(', ');
-const detalle = (id, s) => [gramos(s.peso), textoVariante(estado.products.get(id), s.variante)].filter(Boolean).join(' · ');
+/** «150 g · pasas rubias» o, con una receta solo para esta vez, «150 g · receta de esta vez». */
+const extra = (id, s) => (s.receta ? T.imprimir.recetaVez : textoVariante(estado.products.get(id), s.variante));
+const detalle = (id, s) => [gramos(s.peso), extra(id, s)].filter(Boolean).join(' · ');
 
 function useHojas(l) {
   const [h, setH] = useState(null);
@@ -67,20 +70,23 @@ function useHojas(l) {
   return h;
 }
 
-/** Fila de un producto en Imprimir: nombre, ⚠ «Revisar» si hace falta y − / +; sin datos no se puede imprimir. */
+/**
+ * Fila de un producto en Imprimir: nombre y ⚠ «Revisar» si hace falta; abajo, el peso («100 g ▾», se toca para cambiarlo)
+ * a la izquierda de − y + (16-12-2026). Sin datos no se puede imprimir, salvo una mezcla con una receta para esta vez.
+ */
 function filaImprimir(p, revisar) {
-  if (p.status === 'pending') {
+  if (p.status === 'pending' && !sel()[p.id]?.receta) {
     return html`<div class="item"><span class="n">${p.product_name}<span class="d">${T.lista.sinDatosFila}</span></span>${revisar}</div>`;
   }
-  const s = sel()[p.id];
-  const n = s?.n ?? 0;
+  const s = sel()[p.id] ?? porDefecto(p.id);
+  const n = s.n ?? 0;
   return html`<div class=${`item${n ? ' si' : ''}`}><span class="n">${p.product_name}</span>${revisar}
+    <span class="abajo"><button type="button" class="chip" aria-label=${T.imprimir.cambiarPeso(p.product_name, detalle(p.id, s))}
+      onClick=${() => ir(`/imprimir/peso/${p.id}`)}><span>${detalle(p.id, s)}</span><${Ico} n="abajo" /></button>
     <span class="cont" role="group" aria-label=${p.product_name}>
       <button type="button" aria-label=${T.imprimir.menos(p.product_name)} aria-disabled=${n ? undefined : 'true'} onClick=${() => n && poner(p.id, n - 1)}><${Ico} n="menos" /></button>
       <output class=${n ? 'si' : ''} aria-live="polite" aria-label=${T.imprimir.cuantas(n, p.product_name)}>${n}</output>
-      <button type="button" aria-label=${T.imprimir.mas(p.product_name)} onClick=${() => poner(p.id, n + 1)}><${Ico} n="mas" /></button></span>
-    ${n > 0 && html`<span class="extra"><button type="button" class="chip" aria-label=${T.imprimir.cambiarPeso(p.product_name)}
-      onClick=${() => ir(`/imprimir/peso/${p.id}`)}>${detalle(p.id, s)} · <b>${T.imprimir.cambiar}</b></button></span>`}</div>`;
+      <button type="button" aria-label=${T.imprimir.mas(p.product_name)} onClick=${() => poner(p.id, n + 1)}><${Ico} n="mas" /></button></span></span></div>`;
 }
 
 export function Elegir() {
@@ -141,7 +147,13 @@ export function Peso({ id, desde }) {
   const otroOk = Number.isFinite(pesoOtro) && pesoOtro >= 1 && pesoOtro <= 5000;
   const peso = eleccion === 'otro' ? (otroOk ? pesoOtro : null) : Number(eleccion);
   const nuevo = peso != null && indicePeso(p, peso) < 0;
-  const vars = opcionesVariante(p);
+  const vars = s.receta ? [] : opcionesVariante(p);   // con una receta para esta vez, los ingredientes ya están elegidos
+  const sinReceta = async () => {
+    const { receta: _, ...resto } = sel()[id] ?? s;
+    const q = { ...sel(), [id]: resto };
+    if (p.status === 'pending') delete q[id];   // sin receta guardada no se puede imprimir
+    await guardarSeleccion(q);
+  };
   const volver = () => ir(desde === 'revisar' ? '/imprimir/revisar' : '/imprimir');
   const libre = nextFreeBarcode(estado.company ?? {}, estado.products);
   const viejo = p.presentations?.find((x) => x.barcode)?.net_weight_g;
@@ -159,7 +171,7 @@ export function Peso({ id, desde }) {
   const usar = async () => {
     if (peso == null) { campo.current?.focus(); return; }
     if (nuevo) { avisar(T.peso.nuevo(gramos(peso))); return; }
-    await guardarSeleccion({ ...sel(), [id]: { n: Math.max(1, s.n), peso, variante } });
+    await guardarSeleccion({ ...sel(), [id]: { n: Math.max(1, s.n), peso, variante, ...(s.receta ? { receta: s.receta } : {}) } });
     await guardarProducto({ ...estado.products.get(id), last_print: { net_weight_g: peso, variant: variante } });
     volver();
   };
@@ -194,6 +206,9 @@ export function Peso({ id, desde }) {
             d=${!op ? T.peso.sinFicha : op.status === 'pending' ? T.peso.porCompletar : i === 0 ? T.peso.deSiempre : null}
             onElegir=${(val) => { const x = estado.products.get(val); if (!x || x.status === 'pending') { avisar(`${x ? T.peso.porCompletar : T.peso.sinFicha}.`); return; } setVariante(val === v.componente ? {} : { ...variante, [v.componente]: val }); }} />`;
         })}</div></div>`)}
+    ${p.type === 'mix' && html`<div class="grupo"><h2>${T.peso.recetaT}</h2><div class="tarjeta lista">
+      <${Fila} primera n=${s.receta ? T.peso.recetaVez : T.ficha.receta} d=${textoReceta(s.receta ?? p.recipe)} onClick=${() => ir(`/imprimir/receta/${id}${desde === 'revisar' ? '/revisar' : ''}`)} /></div>
+      ${s.receta && p.recipe && html`<${Btn} tipo="texto" onClick=${sinReceta}>${T.peso.recetaVolver}<//>`}</div>`}
     ${vars.length > 0 && html`<${Info}>${T.peso.anotadas}<//>`}
     ${!vars.length && html`<p class="chico">${T.peso.proxima}</p>`}
     <${Btn} onClick=${usar}>${textoUsar}<//>
@@ -201,39 +216,59 @@ export function Peso({ id, desde }) {
 }
 
 // ---- Revisar ----
-/** Un aviso por causa: con el servidor sin minutos, todas las que faltan fallan igual (antes salían dos avisos). */
-const avisosFalta = (fs) => {
-  const vistos = new Set();
-  return fs.filter((f) => {
-    const k = f.code === 'limite' || f.code === 'servidor' ? f.code : `${f.code}:${f.id}`;
-    if (vistos.has(k)) return false;
-    vistos.add(k);
-    return true;
-  }).filter((f, _, a) => !(f.code === 'servidor' && a.some((x) => x.code === 'limite')));
-};
 /** Etiquetas (contando copias) ya listas. */
 const listasDe = (l, hechas) => l.filter((it) => hechas.includes(it.id)).reduce((s, it) => s + it.n, 0);
 
-/** Prepara (o trae del dispositivo) el PDF de cada etiqueta elegida. */
+/**
+ * Prepara (o trae del dispositivo) la etiqueta de cada producto elegido. respaldo: las que el servidor no pudo hacer y
+ * se imprimen con la etiqueta armada en este dispositivo. reintentar(): vuelve a pedirlas.
+ */
 function usePreparar(l) {
-  const [r, setR] = useState({ listo: false, problemas: [], hechas: [] });
+  const [r, setR] = useState(null);   // { de: vuelta a la que corresponde, …estado }
+  const [intento, setIntento] = useState({ clave: null, n: 0 });
   const clave = JSON.stringify([l, estado.version]);
+  const n = intento.clave === clave ? intento.n : 0;
   useEffect(() => {
     let vivo = true;
-    setR({ listo: false, problemas: [], hechas: [] });
-    (async () => {
-      const problemas = [], hechas = [];
-      for (const it of l) {
-        if (!vivo) return;   // la lista o los datos cambiaron: sigue la vuelta nueva
-        try { await etiquetaPdf(it.id, it); hechas.push(it.id); } catch (e) { problemas.push({ id: it.id, code: e.code ?? 'servidor' }); }
-        // Avance real, etiqueta por etiqueta (la vista previa muestra cada una apenas está lista; 18-11-2026)
-        if (vivo) setR({ listo: false, problemas: [...problemas], hechas: [...hechas] });
-      }
-      if (vivo) setR({ listo: true, problemas, hechas });
-    })();
+    prepararLista(l, (x) => setR({ ...x, de: `${clave}#${n}` }), () => vivo);
     return () => { vivo = false; };
-  }, [clave]);
-  return r;
+  }, [clave, n]);
+  // Lo de la vuelta anterior no cuenta: si no, al reintentar se vería un resultado que todavía no existe
+  const actual = r?.de === `${clave}#${n}` ? r : { listo: false, problemas: [], hechas: [], respaldo: [] };
+  return { ...actual, intento: n, reintentar: () => setIntento({ clave, n: n + 1 }) };
+}
+
+/** Aviso único de las etiquetas de respaldo (texto corto, aprobado el 16-12-2026); no frena la impresión. */
+function AvisoRespaldo({ prep }) {
+  const r = prep.respaldo;
+  if (!prep.listo || !r.length) return null;
+  const sinInternet = r.every((x) => x.code === 'sin_conexion');
+  const texto = prep.intento && !sinInternet ? T.revisar.todavia(r.length) : T.revisar.distinta(nombre(r[0].id), r.length, sinInternet);
+  return html`<div class="pila" role="status"><${Nota} accion=${T.comun.reintentar} onAccion=${prep.reintentar}>${texto}<//>
+    ${!sinInternet && html`<${Detalle}>${T.revisar.causa[r[0].code] ?? T.revisar.causa.servidor} ${r[0].detalle}<//>`}</div>`;
+}
+
+/**
+ * Líneas que no salen en la etiqueta de un pedido («Origen», «Puede contener», «Contiene»), con «Completar» en la misma
+ * pantalla: confirmar lo leído, escribirlo o «El proveedor no lo dice» (16-12-2026).
+ */
+function FaltaCompletar({ it, abierta, onAbrir }) {
+  return faltaCompletar(it).map(({ id, lineas }) => {
+    const k = `${it.id}/${id}`;
+    const ab = abierta === k;
+    const p = estado.products.get(id);
+    const { campo, valor } = lineas[0];
+    const nombres = lineas.map((x) => nombreLinea(x.campo));
+    return html`<div key=${k} class=${ab ? 'completar' : ''}>
+      <${Nota} accion=${ab ? T.revisar.cerrar : T.revisar.completar} onAccion=${() => onAbrir(ab ? null : k)}>
+        ${id === it.id ? T.revisar.sinLineas(nombre(id), nombres) : T.revisar.sinLineasDe(nombre(it.id), nombre(id), nombres)}<//>
+      ${ab && html`<div class="tarjeta" key=${campo} role="group" aria-label=${`${nombreLinea(campo)}, ${p.product_name}`}>
+        <h2>${`${nombreLinea(campo)}: ${p.product_name}`}</h2>
+        ${valor != null && html`<p>${T.revisar.leido(valorLinea(p, campo))}</p>
+          <${Btn} onClick=${() => confirmarCampo(id, campo, valorLinea(p, campo))}>${T.revisar.confirmarLeido}<//>`}
+        ${campo !== 'contains' && valor == null && html`<${Btn} tipo="secundario" onClick=${() => proveedorNoDice(id, campo)}>${T.revisar.noDice}<//>`}
+        <${EditorCampo} id=${id} campo=${campo} /></div>`}</div>`;
+  });
 }
 
 /** Miniatura de una hoja: las etiquetas en su lugar sobre la página carta. */
@@ -259,6 +294,7 @@ export function Revisar() {
   const h = useHojas(l);
   const prep = usePreparar(l);
   const [vistas, setVistas] = useState([]);
+  const [abierta, setAbierta] = useState(null);
   const tel = esTelefono();
   useEffect(() => {
     let vivo = true;
@@ -272,10 +308,11 @@ export function Revisar() {
     })();
     return () => { vivo = false; };
   }, [JSON.stringify([l, estado.version])]);
-  const conAviso = l.map((it) => ({ it, a: avisos(it.id).find((x) => x.code === 'missing_may_contain' || x.code === 'missing_origin') })).filter((x) => x.a);
   const t = total(l);
   const faltan = prep.problemas;
-  const listoPdf = prep.listo && !faltan.length;
+  const listo = prep.listo && !faltan.length;         // se puede imprimir (con la del servidor o la de respaldo)
+  const listoPdf = listo && !prep.respaldo.length;    // el PDF necesita la del servidor
+  const hecha = (id) => prep.hechas.includes(id) || prep.respaldo.some((x) => x.id === id);
   const imprimir = () => ir(tel ? '/imprimir/telefono' : '/imprimir/pc');
   // Rellenar la hoja (14-12-2026, opción A): los espacios libres se calculan con el largo del último producto, el
   // mismo que se ofrece agregar
@@ -288,26 +325,25 @@ export function Revisar() {
   };
   return html`<${Pantalla} sec="imprimir" titulo=${T.revisar.titulo}
     cab=${html`<${Cab} volver="/imprimir" etiquetaVolver="Volver a elegir los productos" donde=${T.imprimir.titulo} />`}>
-    ${conAviso.map(({ it, a }) => html`<${Nota} key=${it.id} accion=${T.avisos.confirmar} onAccion=${() => ir(`/productos/${it.id}/datos`)}>
-      ${`${nombre(it.id)} sale sin la línea «${a.code === 'missing_origin' ? 'Origen' : 'Puede contener'}» hasta que la confirmes.`}<//>`)}
-    ${l.filter((it) => deInternet(it.id)).map((it) => html`<${Nota} key=${`i-${it.id}`}>${T.revisar.internet(nombre(it.id))}<//>`)}
+    <${AvisoRespaldo} prep=${prep} />
+    ${l.map((it) => html`<${FaltaCompletar} key=${`f-${it.id}`} it=${it} abierta=${abierta} onAbrir=${setAbierta} />`)}
+    ${l.filter(conInternet).map((it) => html`<${Nota} key=${`i-${it.id}`}>${T.revisar.internet(nombre(it.id))}<//>`)}
     ${!l.length ? html`<p class="chico">${T.revisar.nada}</p>` : html`<ul class="tarjeta lista">${l.map((it, i) => html`<li key=${it.id}>
-      <${Fila} primera=${i === 0} n=${nombre(it.id)} d=${T.revisar.linea(pl(it.n, 'etiqueta', 'etiquetas'), gramos(it.peso), textoVariante(estado.products.get(it.id), it.variante))}
+      <${Fila} primera=${i === 0} n=${nombre(it.id)} d=${T.revisar.linea(pl(it.n, 'etiqueta', 'etiquetas'), gramos(it.peso), extra(it.id, it))}
         onClick=${() => ir(`/imprimir/peso/${it.id}/revisar`)} /></li>`)}</ul>`}
-    ${avisosFalta(faltan).map((f) => html`<${Nota} key=${f.id}>${f.code === 'sin_conexion' ? T.revisar.faltaInternet(nombre(f.id))
-      : f.code === 'incompleta' ? T.revisar.incompleta(nombre(f.id)) : f.code === 'limite' ? T.revisar.limite : T.revisar.errorServidor}<//>`)}
+    ${faltan.map((f) => html`<${Nota} key=${f.id}>${f.code === 'incompleta' ? T.revisar.incompleta(nombre(f.id)) : T.revisar.errorEtiqueta(nombre(f.id))}<//>`)}
     ${h?.plan && html`<div class="grupo"><h2>${T.revisar.asi}</h2>
       <div class="hojas">${h.plan.pages.map((pg, i) => html`<div class="hoja" key=${i}>
-        <${Miniatura} pagina=${pg} vistas=${vistas} plan=${h.plan} items=${h.items} lista=${(id) => prep.hechas.includes(id)} fallo=${(id) => faltan.some((f) => f.id === id)} /><span>${T.revisar.hoja(i + 1, pl(pg.items.length, 'etiqueta', 'etiquetas'))}</span></div>`)}</div>
+        <${Miniatura} pagina=${pg} vistas=${vistas} plan=${h.plan} items=${h.items} lista=${hecha} fallo=${(id) => faltan.some((f) => f.id === id)} /><span>${T.revisar.hoja(i + 1, pl(pg.items.length, 'etiqueta', 'etiquetas'))}</span></div>`)}</div>
       ${h.libres && ultimo ? html`<div class="tarjeta rellenar"><p><b>${T.revisar.quedan(h.libres, h.hojas)}</b></p>
         <${Btn} tipo="secundario" ico="mas" onClick=${rellenar}>${T.revisar.agregar(h.libres, nombre(ultimo.id))}<//>
         <${Btn} tipo="texto" onClick=${() => ir('/imprimir')}>${T.revisar.otroProducto}<//></div>`
       : html`<p class="chico">${T.revisar.llenas}</p>`}</div>`}
     ${!h?.plan && l.length > 0 && html`<div class="grupo"><h2>${T.revisar.asi}</h2><div class="hojas"><div class="hoja"><span class="pag hueco-hoja" aria-hidden="true"></span></div></div></div>`}
-    ${!prep.listo && l.length > 0 && html`<p class="chico" role="status">${T.revisar.preparandoN(listasDe(l, prep.hechas), t)}</p>`}
-    <${Btn} ico="imp" deshabilitado=${!listoPdf || !t} onClick=${imprimir}><span class="dos-lineas"><span>${tel ? T.revisar.imprimirTel : T.revisar.imprimirPc}</span>
+    ${!prep.listo && l.length > 0 && html`<p class="chico" role="status">${T.revisar.preparandoN(listasDe(l, l.map((x) => x.id).filter(hecha)), t)}</p>`}
+    <${Btn} ico="imp" deshabilitado=${!listo || !t} onClick=${imprimir}><span class="dos-lineas"><span>${tel ? T.revisar.imprimirTel : T.revisar.imprimirPc}</span>
       ${h?.hojas > 0 && html`<small>${`${pl(h.hojas, 'hoja', 'hojas')} carta`}</small>`}</span><//>
-    <${Btn} tipo="secundario" ico=${tel ? 'compartir' : 'guardar'} deshabilitado=${!listoPdf || !t} onClick=${() => (tel ? compartirPdf() : guardarPdf())}>
+    <${Btn} tipo="secundario" ico=${tel ? 'compartir' : 'guardar'} deshabilitado=${!listoPdf || !t} alDeshabilitado=${() => listo && avisar(T.revisar.sinPdf)} onClick=${() => (tel ? compartirPdf() : guardarPdf())}>
       ${tel ? T.revisar.compartir : T.revisar.guardarPdf}<//>
   <//>`;
 }
@@ -344,7 +380,7 @@ async function anotar(dispositivo) {
     items: x.items.map((it) => {
       const p = estado.products.get(it.id);
       const pr = p.presentations?.[indicePeso(p, it.peso)];
-      return { id: it.id, nombre: p.product_name, n: it.n, peso: it.peso, variante: it.variante, barcode: pr?.barcode ?? null };
+      return { id: it.id, nombre: p.product_name, n: it.n, peso: it.peso, variante: it.variante, ...(it.receta ? { receta: it.receta } : {}), barcode: pr?.barcode ?? null };
     }),
   });
 }
@@ -452,8 +488,14 @@ export function Pc() {
   const abrir = async () => {
     setOcupado(true);
     try {
-      const { blob } = await pdfActual();
-      await imprimirEnVentana(blob);
+      const l = lista();
+      if (await conPdf(l)) {
+        const { blob } = await pdfActual();
+        await imprimirEnVentana(blob);
+      } else {   // con alguna etiqueta de respaldo no hay PDF: la hoja se imprime como página, igual que en el teléfono
+        const hojas = await imprimirPagina(l);
+        ultimoPdf = { blob: null, hojas, etiquetas: total(l), items: l };
+      }
       await anotar('pc');
       if (trabajoActual) { await quitarParaImprimir(trabajoActual); trabajoActual = null; }
       await guardarSeleccion({});   // la lista vuelve a cero; «Repetir la última impresión» la trae (18-11-2026)
@@ -471,7 +513,7 @@ export function Pc() {
         ${n && html`<p class="chico" style="flex-basis:100%">${n}</p>`}</div>`)}</dl>
     </details>
     <${Btn} ico="imp" deshabilitado=${ocupado} onClick=${abrir}>${T.pc.abrir}<//>
-    <${Btn} tipo="texto" onClick=${guardarPdf}>${T.pc.guardar}<//>
+    <${Btn} tipo="texto" onClick=${async () => ((await conPdf(lista())) ? guardarPdf() : avisar(T.revisar.sinPdf))}>${T.pc.guardar}<//>
   <//>`;
 }
 

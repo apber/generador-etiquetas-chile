@@ -4,7 +4,7 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Interruptor, Ico, ir, avisar, fecha, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, eliminarProducto, leerArchivo } from '../datos/almacen.js';
-import { avisos, datosBase, estadosPendientes, deInternet } from '../productos-info.js';
+import { avisos, datosBase, estadosPendientes, deInternet, noDice } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
 import { codigos } from './ajustes.js';
 import { conAro, libres } from '../colores.js';
@@ -13,6 +13,9 @@ import { vistaPrevia, partes } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
 import { textoAviso } from '../avisos.js';
 import { agregarAImprimir } from './imprimir.js';
+import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
+import { textoReceta } from './receta.js';
+import { nombreLinea } from './datos.js';
 
 const nombre = (id) => estado.products.get(id)?.product_name ?? id;
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -56,9 +59,11 @@ function AvisoProducto({ id }) {
     return html`<${Nota} accion=${T.avisos.revisar} onAccion=${() => ir(`/productos/${id}/datos`)}>${T.avisos.leidos(e.dudosos.length, e.porConfirmar.length)}<//>`;
   }
   const a = avisos(id)[0];
-  if (!a) return null;
+  const nd = noDice(id);
+  if (!a) return nd.map((c) => html`<${Nota} key=${c} accion=${T.lista.cambiar} onAccion=${() => ir(`/productos/${id}/editar/${c}`)}>${T.lista.noDice(nombreLinea(c))}<//>`);
   const t = textoAviso(a, id);
-  return html`<${Nota} accion=${t.accion} onAccion=${() => ir(`/productos/${id}/datos`)}>${t.texto}<//>`;
+  const comp = a.params?.component;
+  return html`<${Nota} accion=${t.accion} onAccion=${() => ir(`/productos/${estado.products.has(comp) ? comp : id}/datos`)}>${t.texto}<//>`;
 }
 
 /** Muestra del color del aro (con su nombre para el lector de pantalla). */
@@ -69,9 +74,13 @@ function FichaPendiente({ p }) {
   const mezcla = p.type === 'mix';
   return html`<${Pantalla} sec="productos" titulo=${p.product_name}
     cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}
-    fijo=${!mezcla && html`<${Btn} ico="camara" onClick=${() => ir(`/productos/${p.id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>`}>
+    fijo=${vieneDeImprimir() ? html`<${IrAImprimir} />` : mezcla ? html`<${Btn} onClick=${() => ir(`/productos/${p.id}/receta`)}>${T.lista.armarReceta}<//>`
+      : html`<${Btn} onClick=${() => ir(`/productos/${p.id}/fotos/nuevas`)}><span class="fila-ico"><${Ico} n="camara" />${T.ficha.sacarFotos}</span><//>`}>
     <p><span class="et pc"><${Ico} n="info" />${T.ficha.pendienteT}</span></p>
-    <p>${mezcla ? T.ficha.pendienteMezcla : T.ficha.pendienteD}</p>
+    <p>${mezcla ? T.ficha.pendienteMezcla : estado.pedidos.has(p.id) ? T.internet.pedido : T.ficha.pendienteD}</p>
+    ${vieneDeImprimir() && (mezcla ? html`<${Btn} tipo="secundario" onClick=${() => ir(`/productos/${p.id}/receta`)}>${T.lista.armarReceta}<//>`
+      : html`<${Btn} tipo="secundario" ico="camara" onClick=${() => ir(`/productos/${p.id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>`)}
+    ${!mezcla && !estado.pedidos.has(p.id) && html`<${Btn} tipo="secundario" onClick=${() => ir(`/productos/${p.id}/internet`)}>${T.lista.rellenar}<//>`}
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ficha.color} d=${p.ring_color ? nombreColor(p.ring_color) : T.colores.sinColor} marca=${html`<${Muestra} color=${p.ring_color} />`} onClick=${() => ir(`/productos/${p.id}/color`)} />
       <${Fila} n=${T.ficha.codigo} d=${(p.presentations ?? []).map((x) => `${gramos(x.net_weight_g)}: ${x.barcode ?? T.ficha.sinCodigo}`).join(' · ')} onClick=${() => ir(`/productos/${p.id}/codigo`)} />
@@ -94,7 +103,7 @@ export function Ficha({ id }) {
   const codigoD = (p.presentations ?? []).map((x) => `${gramos(x.net_weight_g)}: ${x.barcode ?? T.ficha.sinCodigo}`).join(' · ');
   return html`<${Pantalla} sec="productos" titulo=${p.product_name}
     cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}
-    fijo=${html`<${Btn} onClick=${() => agregarAImprimir(id)}><span class="fila-ico"><${Ico} n="imp" />${T.ficha.imprimir}</span><//>`}>
+    fijo=${vieneDeImprimir() ? html`<${IrAImprimir} />` : html`<${Btn} onClick=${() => agregarAImprimir(id)}><span class="fila-ico"><${Ico} n="imp" />${T.ficha.imprimir}</span><//>`}>
     ${internet && html`<div class="grupo"><p><span class="et du"><${Ico} n="excl" />${T.ficha.internetT}</span></p><p>${T.ficha.internetD}</p></div>`}
     <${AvisoProducto} id=${id} />
     <button type="button" class="previa" aria-label=${T.ficha.verCompleta} onClick=${() => ir(`/productos/${id}/etiqueta`)}>
@@ -104,6 +113,7 @@ export function Ficha({ id }) {
     ${internet && html`<${Btn} tipo="secundario" ico="camara" onClick=${() => ir(`/productos/${id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>`}
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ficha.datos} d=${internet ? T.ficha.datosInternetD : T.ficha.datosD} onClick=${() => ir(`/productos/${id}/datos`)} />
+      ${p.type === 'mix' && html`<${Fila} n=${T.ficha.receta} d=${textoReceta(p.recipe)} onClick=${() => ir(`/productos/${id}/receta`)} />`}
       ${!inactivo && html`<${Fila} n=${T.ficha.lleva} d=${T.ficha.llevaD} onClick=${() => ir(`/productos/${id}/lleva`)} />`}
       ${!inactivo && html`<${Fila} n=${T.ficha.color} d=${p.ring_color ? nombreColor(p.ring_color) : T.colores.sinColor} marca=${html`<${Muestra} color=${p.ring_color} />`} onClick=${() => ir(`/productos/${id}/color`)} />`}
       ${!inactivo && html`<${Fila} n=${T.ficha.codigo} d=${codigoD} onClick=${() => ir(`/productos/${id}/codigo`)} />`}
@@ -128,7 +138,7 @@ export function Etiqueta({ id }) {
   const sinLinea = avisos(id).find((a) => a.code === 'missing_may_contain' || a.code === 'missing_origin');
   return html`<${Pantalla} sec="productos" titulo=${T.etiqueta.titulo}
     cab=${html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p.product_name} />`}>
-    ${sinLinea && html`<${Nota} accion="Confirmar" onAccion=${() => ir(`/productos/${id}/datos`)}>${T.etiqueta.sinLinea(sinLinea.code === 'missing_origin' ? 'Origen' : 'Puede contener')}<//>`}
+    ${sinLinea && html`<${Nota} accion=${T.avisos.completar} onAccion=${() => ir(`/productos/${id}/datos`)}>${T.etiqueta.sinLinea(sinLinea.code === 'missing_origin' ? 'Origen' : 'Puede contener')}<//>`}
     ${!v && html`<p class="chico">${T.comun.cargando}</p>`}
     ${(v?.incompleta || v?.error) && html`<${Nota}>${T.ficha.sinDatos}<//>`}
     ${v?.html && html`<div class="grupo"><h2>${T.etiqueta.frente}</h2><div class="previa"><${VistaEtiqueta} vista=${v} zona="frente" alt=${T.ficha.previaAlt(p.product_name)} /></div></div>

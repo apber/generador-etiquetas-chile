@@ -1,18 +1,21 @@
-// Servidor de la app (Cloudflare Worker). Hace tres cosas, solo para las cuentas de Microsoft permitidas:
+// Servidor de la app (Cloudflare Worker). Hace cuatro cosas, solo para las cuentas de Microsoft permitidas:
 //   /api/sesion/canjear y /api/sesion/renovar  inicio de sesión de Microsoft (cliente público con PKCE: la sesión dura meses)
 //   /api/gemini/models/<modelo>:generateContent  lectura de fotos con la clave de Gemini guardada como secreto
+//   /api/referencia                             datos de internet de un alimento (USDA, comparado con Open Food Facts)
 //   /api/etiqueta                               PDF de una etiqueta (Browser Rendering: el mismo código y letras que en Node)
 // Configuración (variables y secretos del Worker, nunca en el repositorio):
 //   MS_CLIENT_ID     identificador de la app registrada en Microsoft
 //   CUENTAS          correos o identificadores de las cuentas permitidas, separados por coma
 //   ORIGENES         direcciones de la app que pueden llamar (p. ej. https://xxx.pages.dev), separadas por coma
 //   GEMINI_API_KEY   (secreto) clave de Gemini de este entorno
+//   USDA_API_KEY     (secreto, opcional) clave de USDA FoodData Central (gratis, https://fdc.nal.usda.gov/api-key-signup)
 //   BROWSER          (enlace) Browser Rendering
 import puppeteer from '@cloudflare/puppeteer';
 import { renderLabelPdf } from '../src/render/label-pdf.js';
 import { labelFontsCssFrom } from '../src/render/fonts-css.js';
 import { DEFAULT_MODEL, FALLBACK_MODEL } from '../src/reading/gemini.js';
-import { prepararEtiqueta, devolverEtiqueta, PedidoMalo } from './etiqueta.js';
+import { prepararEtiqueta, devolverEtiqueta, porQueSinNavegador, PedidoMalo } from './etiqueta.js';
+import { buscarReferencia } from './referencia.js';
 import montserrat from '../app/fonts/montserrat.woff2';
 import robotoCondensed from '../app/fonts/roboto-condensed.woff2';
 import arimo from '../app/fonts/arimo.woff2';
@@ -94,23 +97,40 @@ async function gemini(req, env, h, ruta) {
   return new Response(r.body, { status: r.status, headers: { 'Content-Type': 'application/json', ...h } });
 }
 
+/** El navegador que dejó abierto la etiqueta anterior o uno nuevo (el plan gratis deja abrir uno cada 20 s). */
+async function abrirNavegador(env) {
+  try {
+    const libre = (await puppeteer.sessions(env.BROWSER)).find((s) => !s.connectionId);
+    if (libre) return await puppeteer.connect(env.BROWSER, libre.sessionId);
+  } catch { /* se cerró justo ahora: se abre otro */ }
+  return puppeteer.launch(env.BROWSER);
+}
+
 async function etiqueta(req, env, h) {
   const cuerpo = await req.json();
   let pedido;
   try { pedido = prepararEtiqueta(cuerpo); } catch (e) { if (e instanceof PedidoMalo) return json({ error: e.message }, 400, h); throw e; }
   let browser;
   try {
-    browser = await puppeteer.launch(env.BROWSER);
+    browser = await abrirNavegador(env);
   } catch (e) {
-    return json({ error: 'Sin navegador disponible', detalle: String(e.message ?? e) }, /429|limit/i.test(String(e)) ? 429 : 503, h);
+    const detalle = String(e.message ?? e);
+    console.error('Sin navegador:', detalle);
+    const r = await porQueSinNavegador(detalle, () => puppeteer.limits(env.BROWSER));
+    return json({ error: 'Sin navegador disponible', detalle, ...r.cuerpo }, r.status, h);
   }
+  let seguir = false;
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1000, height: 800, deviceScaleFactor: 1 });
     const r = await renderLabelPdf(page, pedido.labelData, pedido.company, { ...pedido.options, fontsCss: letras() });
+    await page.close();
+    seguir = Number(cuerpo.quedan) > 0;
     return json(devolverEtiqueta(r, cuerpo), 200, h);
   } finally {
-    await browser.close();
+    // Si la app todavía va a pedir más etiquetas, el navegador queda abierto para la siguiente (Cloudflare lo cierra
+    // solo si nadie lo usa); la última lo cierra, porque el plan gratis da 10 minutos de navegador al día
+    if (seguir) await browser.disconnect(); else await browser.close();
   }
 }
 
@@ -125,6 +145,7 @@ export default {
       if (ruta === '/api/sesion/renovar') return await sesion(req, env, h, 'renovar');
       if (!(await exigirCuenta(req, env))) return json({ error: 'Sin permiso' }, 401, h);
       if (ruta.startsWith('/api/gemini/')) return await gemini(req, env, h, ruta.slice('/api/gemini/'.length));
+      if (ruta === '/api/referencia') return json(await buscarReferencia(await req.json().catch(() => ({})), { clave: env.USDA_API_KEY, fetchImpl: (...a) => fetch(...a) }), 200, h);
       if (ruta === '/api/etiqueta') return await etiqueta(req, env, h);
       return json({ error: 'No existe' }, 404, h);
     } catch (e) {

@@ -12,7 +12,8 @@ import { nextAttemptAt, RETRY_CODES } from '../../src/reading/retry.js';
 import { PROMPT_VERSION } from '../../src/reading/prompt.js';
 import { NUTRIENTS } from '../../src/nutrients.js';
 import { bd } from './datos/bd.js';
-import { estado, guardarProducto, escribir, leerArchivo } from './datos/almacen.js';
+import { estado, guardarProducto, escribir, leerArchivo, quitarPedido } from './datos/almacen.js';
+import { keepReferenceTable } from '../../src/reference/record.js';
 import { api } from './api.js';
 import { primerLibre } from './colores.js';
 
@@ -223,6 +224,8 @@ async function aplicar(id) {
     ...(anterior?.confirmed_alerts ? { confirmed_alerts: anterior.confirmed_alerts } : {}),
     ...(anterior?.label_parts ? { label_parts: anterior.label_parts } : {}),
     ...(anterior?.last_print ? { last_print: anterior.last_print } : {}),
+    // La tabla de internet que tenía queda guardada: se puede elegir en la receta de una mezcla (16-12-2026)
+    ...(keepReferenceTable(anterior) ? { nutrition_reference: keepReferenceTable(anterior) } : {}),
   };
   if (anterior && anterior.reading?.id === id) {
     for (const [k, s] of Object.entries(previos)) {
@@ -236,6 +239,7 @@ async function aplicar(id) {
   }
   if (!p.nutrition.serving.household_measure) p.nutrition.serving.household_measure = null;
   await guardarProducto(p);
+  await quitarPedido(pid);
   // Fotos y lecturas, junto al producto (quedan en OneDrive para revisión)
   if (!anterior || anterior.reading?.id !== id) {
     const indice = (await leerArchivo(`fotos/${pid}/indice.json`)) ?? [];

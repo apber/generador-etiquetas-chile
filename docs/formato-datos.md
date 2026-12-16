@@ -51,10 +51,11 @@ La ficha guarda **solo lo que se escribe o se lee del proveedor**. Todo lo deriv
 | `composition.source` | Fuente de la composición (id de `sources[]`) |
 | `composition.field_sources` | Opcional: fuente de un campo de la composición que no viene de la fuente general, p. ej. `{ "ingredients": "f3", "contains": "f3" }` (campos: `ingredients`, `contains`, `may_contain`, `country_of_origin`, `storage`, `usage_instructions`). Si es una referencia, el aviso «datos de referencia» lo nombra |
 | `composition.supplier_shelf_life` | Duración según el proveedor (no se imprime) |
-| `recipe.components[]` | Receta de una mezcla: `product`, `g_per_100g`, `alternatives` y, solo si en la mezcla difiere del de su ficha, `country_of_origin` |
+| `recipe.components[]` | Receta de una mezcla: `product`, `g_per_100g`, `alternatives`, `table` (`reference` = usar la tabla de internet guardada en la ficha del ingrediente) y, solo si en la mezcla difiere del de su ficha, `country_of_origin` |
 | `nutrition.serving` | Porción: `g` y `household_measure` (medida casera) |
 | `nutrition.per_100g` | Tabla por 100 g; cada valor con su `source`. Si falta un dato, la clave no se incluye |
 | `confirmed_alerts[]` | Decisiones del usuario sobre alertas: `alert` (código), `decision`, `date`, `note`. Con una decisión, la alerta deja de frenar la impresión pero sigue a la vista. Quitar un sello que corresponde: `alert` = `remove_seal:<sello>` y `decision` = `remove_seal` |
+| `nutrition_reference` | Opcional: tabla de referencia (internet) guardada junto a la del proveedor, con sus fuentes; una receta puede usarla |
 | `sources[]` | Fuentes: `level` 1 proveedor, 2 etiqueta anterior coherente, 3 tabla reconocida, 4 referencia de mercado; `kind`, `from`, `date`, `files` |
 
 En `company.json`: `brand` (marca), `packer` (envasador), `health_permit` (resolución sanitaria), `slogan` (eslogan sin y con sellos), `default_storage` (conservación por defecto), `follow_us` (Síguenos), `ring_palette` (colores del aro que ofrece la app, en orden: un producto nuevo recibe el primero que ningún producto usa), `barcodes` (códigos de la empresa).

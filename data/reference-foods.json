@@ -1,0 +1,1354 @@
+{
+ "source": "USDA National Nutrient Database for Standard Reference, Release 28 (public domain)",
+ "foods": [
+  {
+   "name": "almendras",
+   "also": [
+    "almendras naturales",
+    "almendras crudas"
+   ],
+   "usda": {
+    "ndb": "12061",
+    "description": "ALMONDS"
+   },
+   "ingredients": "{almendras}",
+   "contains": [
+    "almond"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 570,
+    "protein_g": 21.2,
+    "total_fat_g": 49.9,
+    "saturated_fat_g": 3.8,
+    "monounsaturated_fat_g": 31.6,
+    "polyunsaturated_fat_g": 12.3,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 9.1,
+    "total_sugars_g": 4.4,
+    "dietary_fiber_g": 12.5,
+    "sodium_mg": 1
+   }
+  },
+  {
+   "name": "almendras tostadas",
+   "also": [
+    "almendras tostadas sin sal"
+   ],
+   "usda": {
+    "ndb": "12063",
+    "description": "ALMONDS,DRY RSTD,WO/SALT"
+   },
+   "ingredients": "{almendras}",
+   "contains": [
+    "almond"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 597,
+    "protein_g": 21,
+    "total_fat_g": 52.5,
+    "saturated_fat_g": 4.1,
+    "monounsaturated_fat_g": 33.1,
+    "polyunsaturated_fat_g": 13,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 10.1,
+    "total_sugars_g": 4.9,
+    "dietary_fiber_g": 10.9,
+    "sodium_mg": 3
+   }
+  },
+  {
+   "name": "nueces",
+   "also": [
+    "nuez mariposa",
+    "nueces mariposa",
+    "nueces sin cáscara"
+   ],
+   "usda": {
+    "ndb": "12155",
+    "description": "WALNUTS,ENGLISH"
+   },
+   "ingredients": "{nueces}",
+   "contains": [
+    "walnut"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 676,
+    "protein_g": 15.2,
+    "total_fat_g": 65.2,
+    "saturated_fat_g": 6.1,
+    "monounsaturated_fat_g": 8.9,
+    "polyunsaturated_fat_g": 47.2,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 7,
+    "total_sugars_g": 2.6,
+    "dietary_fiber_g": 6.7,
+    "sodium_mg": 2
+   }
+  },
+  {
+   "name": "nuez de Brasil",
+   "also": [
+    "nueces de brasil",
+    "castaña de pará",
+    "castañas de pará"
+   ],
+   "usda": {
+    "ndb": "12078",
+    "description": "BRAZILNUTS,DRIED,UNBLANCHED"
+   },
+   "ingredients": "{nueces de Brasil}",
+   "contains": [
+    "brazil_nut"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "6 unidades"
+   },
+   "per_100g": {
+    "energy_kcal": 678,
+    "protein_g": 14.3,
+    "total_fat_g": 67.1,
+    "saturated_fat_g": 16.1,
+    "monounsaturated_fat_g": 23.9,
+    "polyunsaturated_fat_g": 24.4,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 4.2,
+    "total_sugars_g": 2.3,
+    "dietary_fiber_g": 7.5,
+    "sodium_mg": 3
+   }
+  },
+  {
+   "name": "avellanas europeas",
+   "also": [
+    "avellana europea"
+   ],
+   "usda": {
+    "ndb": "12120",
+    "description": "HAZELNUTS OR FILBERTS"
+   },
+   "ingredients": "{avellanas}",
+   "contains": [
+    "hazelnut"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 635,
+    "protein_g": 15,
+    "total_fat_g": 60.8,
+    "saturated_fat_g": 4.5,
+    "monounsaturated_fat_g": 45.7,
+    "polyunsaturated_fat_g": 7.9,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 7,
+    "total_sugars_g": 4.3,
+    "dietary_fiber_g": 9.7,
+    "sodium_mg": 0
+   }
+  },
+  {
+   "name": "nueces pecán",
+   "also": [
+    "pecanas",
+    "nuez pecán",
+    "nueces pecanas",
+    "nuez pecana"
+   ],
+   "usda": {
+    "ndb": "12142",
+    "description": "PECANS"
+   },
+   "ingredients": "{nueces pecán}",
+   "contains": [
+    "pecan"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 701,
+    "protein_g": 9.2,
+    "total_fat_g": 72,
+    "saturated_fat_g": 6.2,
+    "monounsaturated_fat_g": 40.8,
+    "polyunsaturated_fat_g": 21.6,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 4.3,
+    "total_sugars_g": 4,
+    "dietary_fiber_g": 9.6,
+    "sodium_mg": 0
+   }
+  },
+  {
+   "name": "macadamias",
+   "also": [
+    "macadamia",
+    "nueces de macadamia",
+    "nuez de macadamia"
+   ],
+   "usda": {
+    "ndb": "12131",
+    "description": "MACADAMIA NUTS,RAW"
+   },
+   "ingredients": "{nueces de macadamia}",
+   "contains": [
+    "macadamia"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 734,
+    "protein_g": 7.9,
+    "total_fat_g": 75.8,
+    "saturated_fat_g": 12.1,
+    "monounsaturated_fat_g": 58.9,
+    "polyunsaturated_fat_g": 1.5,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 5.2,
+    "total_sugars_g": 4.6,
+    "dietary_fiber_g": 8.6,
+    "sodium_mg": 5
+   }
+  },
+  {
+   "name": "castañas de cajú crudas",
+   "also": [
+    "castaña de cajú cruda",
+    "cajú crudo"
+   ],
+   "usda": {
+    "ndb": "12087",
+    "description": "NUTS,CASHEW NUTS,RAW"
+   },
+   "ingredients": "{castañas de cajú}",
+   "contains": [
+    "cashew"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 575,
+    "protein_g": 18.2,
+    "total_fat_g": 43.9,
+    "saturated_fat_g": 7.8,
+    "monounsaturated_fat_g": 23.8,
+    "polyunsaturated_fat_g": 7.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 26.9,
+    "total_sugars_g": 5.9,
+    "dietary_fiber_g": 3.3,
+    "sodium_mg": 12
+   }
+  },
+  {
+   "name": "castañas de cajú",
+   "also": [
+    "castañas de cajú sin sal",
+    "castaña de cajú",
+    "castañas de cajú tostadas",
+    "cajú",
+    "cajú sin sal"
+   ],
+   "usda": {
+    "ndb": "12085",
+    "description": "CASHEW NUTS,DRY RSTD,WO/SALT"
+   },
+   "ingredients": "{castañas de cajú}",
+   "contains": [
+    "cashew"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 597,
+    "protein_g": 15.3,
+    "total_fat_g": 46.4,
+    "saturated_fat_g": 9.2,
+    "monounsaturated_fat_g": 27.3,
+    "polyunsaturated_fat_g": 7.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 29.7,
+    "total_sugars_g": 5,
+    "dietary_fiber_g": 3,
+    "sodium_mg": 16
+   }
+  },
+  {
+   "name": "castañas de cajú con sal",
+   "also": [
+    "castaña de cajú con sal",
+    "cajú con sal"
+   ],
+   "usda": {
+    "ndb": "12585",
+    "description": "CASHEW NUTS,DRY RSTD,W/SALT"
+   },
+   "ingredients": "{castañas de cajú}, sal",
+   "contains": [
+    "cashew"
+   ],
+   "added": [
+    {
+     "nutrient": "sodium",
+     "ingredient": "sal"
+    }
+   ],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 597,
+    "protein_g": 15.3,
+    "total_fat_g": 46.4,
+    "saturated_fat_g": 9.2,
+    "monounsaturated_fat_g": 27.3,
+    "polyunsaturated_fat_g": 7.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 29.7,
+    "total_sugars_g": 5,
+    "dietary_fiber_g": 3,
+    "sodium_mg": 640
+   }
+  },
+  {
+   "name": "pistachos sin sal",
+   "also": [
+    "pistachos",
+    "pistacho",
+    "pistachos tostados sin sal"
+   ],
+   "usda": {
+    "ndb": "12152",
+    "description": "PISTACHIO NUTS,DRY RSTD,WO/SALT"
+   },
+   "ingredients": "{pistachos}",
+   "contains": [
+    "pistachio"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 569,
+    "protein_g": 21.1,
+    "total_fat_g": 45.8,
+    "saturated_fat_g": 5.6,
+    "monounsaturated_fat_g": 24.5,
+    "polyunsaturated_fat_g": 13.3,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 18,
+    "total_sugars_g": 7.7,
+    "dietary_fiber_g": 10.3,
+    "sodium_mg": 6
+   }
+  },
+  {
+   "name": "pistachos con sal",
+   "also": [
+    "pistacho con sal",
+    "pistachos tostados con sal"
+   ],
+   "usda": {
+    "ndb": "12652",
+    "description": "PISTACHIO NUTS,DRY RSTD,W/SALT"
+   },
+   "ingredients": "{pistachos}, sal",
+   "contains": [
+    "pistachio"
+   ],
+   "added": [
+    {
+     "nutrient": "sodium",
+     "ingredient": "sal"
+    }
+   ],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 566,
+    "protein_g": 21.1,
+    "total_fat_g": 45.8,
+    "saturated_fat_g": 5.6,
+    "monounsaturated_fat_g": 24.5,
+    "polyunsaturated_fat_g": 13.3,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 17.3,
+    "total_sugars_g": 7.7,
+    "dietary_fiber_g": 10.3,
+    "sodium_mg": 428
+   }
+  },
+  {
+   "name": "piñones europeos",
+   "also": [
+    "piñón europeo"
+   ],
+   "usda": {
+    "ndb": "12147",
+    "description": "NUTS,PINE NUTS,DRIED"
+   },
+   "ingredients": "piñones",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 708,
+    "protein_g": 13.7,
+    "total_fat_g": 68.4,
+    "saturated_fat_g": 4.9,
+    "monounsaturated_fat_g": 18.8,
+    "polyunsaturated_fat_g": 34.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 9.4,
+    "total_sugars_g": 3.6,
+    "dietary_fiber_g": 3.7,
+    "sodium_mg": 2
+   }
+  },
+  {
+   "name": "maní crudo",
+   "also": [
+    "maní natural"
+   ],
+   "usda": {
+    "ndb": "16087",
+    "description": "PEANUTS,ALL TYPES,RAW"
+   },
+   "ingredients": "{maní}",
+   "contains": [
+    "peanut"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 577,
+    "protein_g": 25.8,
+    "total_fat_g": 49.2,
+    "saturated_fat_g": 6.3,
+    "monounsaturated_fat_g": 24.4,
+    "polyunsaturated_fat_g": 15.6,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 7.6,
+    "total_sugars_g": 4.7,
+    "dietary_fiber_g": 8.5,
+    "sodium_mg": 18
+   }
+  },
+  {
+   "name": "maní sin sal",
+   "also": [
+    "maní tostado sin sal",
+    "maní tostado",
+    "maní"
+   ],
+   "usda": {
+    "ndb": "16390",
+    "description": "PEANUTS,ALL TYPES,DRY-ROASTED,WO/SALT"
+   },
+   "ingredients": "{maní}",
+   "contains": [
+    "peanut"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 596,
+    "protein_g": 24.4,
+    "total_fat_g": 49.7,
+    "saturated_fat_g": 7.7,
+    "monounsaturated_fat_g": 26.2,
+    "polyunsaturated_fat_g": 9.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 12.9,
+    "total_sugars_g": 4.9,
+    "dietary_fiber_g": 8.4,
+    "sodium_mg": 6
+   }
+  },
+  {
+   "name": "maní con sal",
+   "also": [
+    "maní tostado con sal",
+    "maní salado",
+    "maní tostado salado"
+   ],
+   "usda": {
+    "ndb": "16090",
+    "description": "PEANUTS,ALL TYPES,DRY-ROASTED,W/SALT"
+   },
+   "ingredients": "{maní}, sal",
+   "contains": [
+    "peanut"
+   ],
+   "added": [
+    {
+     "nutrient": "sodium",
+     "ingredient": "sal"
+    }
+   ],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 596,
+    "protein_g": 24.4,
+    "total_fat_g": 49.7,
+    "saturated_fat_g": 7.7,
+    "monounsaturated_fat_g": 26.2,
+    "polyunsaturated_fat_g": 9.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 12.9,
+    "total_sugars_g": 4.9,
+    "dietary_fiber_g": 8.4,
+    "sodium_mg": 410
+   }
+  },
+  {
+   "name": "pasas morenas",
+   "also": [
+    "pasas",
+    "pasa morena",
+    "pasas negras"
+   ],
+   "usda": {
+    "ndb": "09298",
+    "description": "RAISINS,SEEDLESS"
+   },
+   "ingredients": "pasas",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 318,
+    "protein_g": 3.1,
+    "total_fat_g": 0.5,
+    "saturated_fat_g": 0.1,
+    "monounsaturated_fat_g": 0.1,
+    "polyunsaturated_fat_g": 0,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 75.5,
+    "total_sugars_g": 59.2,
+    "dietary_fiber_g": 3.7,
+    "sodium_mg": 11
+   }
+  },
+  {
+   "name": "pasas rubias",
+   "also": [
+    "pasa rubia",
+    "pasas doradas"
+   ],
+   "usda": {
+    "ndb": "09297",
+    "description": "RAISINS,GOLDEN SEEDLESS"
+   },
+   "ingredients": "pasas, {anhídrido sulfuroso}",
+   "contains": [
+    "sulphites"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 320,
+    "protein_g": 3.4,
+    "total_fat_g": 0.5,
+    "saturated_fat_g": 0.2,
+    "monounsaturated_fat_g": 0,
+    "polyunsaturated_fat_g": 0.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 75.5,
+    "total_sugars_g": 59.2,
+    "dietary_fiber_g": 4,
+    "sodium_mg": 12
+   }
+  },
+  {
+   "name": "pasas corinto",
+   "also": [
+    "pasa corinto",
+    "pasas de corinto"
+   ],
+   "usda": {
+    "ndb": "09085",
+    "description": "CURRANTS,ZANTE,DRIED"
+   },
+   "ingredients": "pasas",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 288,
+    "protein_g": 4.1,
+    "total_fat_g": 0.3,
+    "saturated_fat_g": 0,
+    "monounsaturated_fat_g": 0,
+    "polyunsaturated_fat_g": 0.2,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 67.3,
+    "total_sugars_g": 67.3,
+    "dietary_fiber_g": 6.8,
+    "sodium_mg": 8
+   }
+  },
+  {
+   "name": "ciruelas sin carozo",
+   "also": [
+    "ciruelas secas",
+    "ciruelas deshidratadas",
+    "ciruelas secas sin carozo",
+    "ciruelas"
+   ],
+   "usda": {
+    "ndb": "09291",
+    "description": "PLUMS,DRIED (PRUNES),UNCKD"
+   },
+   "ingredients": "ciruelas, sorbato de potasio",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 239,
+    "protein_g": 2.2,
+    "total_fat_g": 0.4,
+    "saturated_fat_g": 0.1,
+    "monounsaturated_fat_g": 0.1,
+    "polyunsaturated_fat_g": 0.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 56.8,
+    "total_sugars_g": 38.1,
+    "dietary_fiber_g": 7.1,
+    "sodium_mg": 2
+   }
+  },
+  {
+   "name": "damascos",
+   "also": [
+    "damascos secos",
+    "damascos deshidratados",
+    "damasco turco",
+    "damascos turcos"
+   ],
+   "usda": {
+    "ndb": "09032",
+    "description": "APRICOTS,DRIED,SULFURED,UNCKD"
+   },
+   "ingredients": "damascos, {anhídrido sulfuroso}",
+   "contains": [
+    "sulphites"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 240,
+    "protein_g": 3.4,
+    "total_fat_g": 0.5,
+    "saturated_fat_g": 0,
+    "monounsaturated_fat_g": 0.1,
+    "polyunsaturated_fat_g": 0.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 55.3,
+    "total_sugars_g": 53.4,
+    "dietary_fiber_g": 7.3,
+    "sodium_mg": 10
+   }
+  },
+  {
+   "name": "dátiles",
+   "also": [
+    "dátil",
+    "dátiles sin carozo"
+   ],
+   "usda": {
+    "ndb": "09087",
+    "description": "DATES,DEGLET NOOR"
+   },
+   "ingredients": "dátiles",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "4 unidades"
+   },
+   "per_100g": {
+    "energy_kcal": 281,
+    "protein_g": 2.5,
+    "total_fat_g": 0.4,
+    "saturated_fat_g": 0,
+    "monounsaturated_fat_g": 0,
+    "polyunsaturated_fat_g": 0,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 67,
+    "total_sugars_g": 63.4,
+    "dietary_fiber_g": 8,
+    "sodium_mg": 2
+   }
+  },
+  {
+   "name": "dátiles medjool",
+   "also": [
+    "dátil medjool"
+   ],
+   "usda": {
+    "ndb": "09421",
+    "description": "DATES,MEDJOOL"
+   },
+   "ingredients": "dátiles",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 24,
+    "household_measure": "1 unidad"
+   },
+   "per_100g": {
+    "energy_kcal": 282,
+    "protein_g": 1.8,
+    "total_fat_g": 0.2,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 68.3,
+    "total_sugars_g": 66.5,
+    "dietary_fiber_g": 6.7,
+    "sodium_mg": 1
+   }
+  },
+  {
+   "name": "higos",
+   "also": [
+    "higos secos",
+    "higos deshidratados",
+    "higos tiernizados"
+   ],
+   "usda": {
+    "ndb": "09094",
+    "description": "FIGS,DRIED,UNCOOKED"
+   },
+   "ingredients": "higos",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "3 unidades"
+   },
+   "per_100g": {
+    "energy_kcal": 238,
+    "protein_g": 3.3,
+    "total_fat_g": 0.9,
+    "saturated_fat_g": 0.1,
+    "monounsaturated_fat_g": 0.2,
+    "polyunsaturated_fat_g": 0.3,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 54.1,
+    "total_sugars_g": 47.9,
+    "dietary_fiber_g": 9.8,
+    "sodium_mg": 10
+   }
+  },
+  {
+   "name": "huesillos",
+   "also": [
+    "duraznos deshidratados",
+    "duraznos secos"
+   ],
+   "usda": {
+    "ndb": "09246",
+    "description": "PEACHES,DRIED,SULFURED,UNCKD"
+   },
+   "ingredients": "duraznos deshidratados, {anhídrido sulfuroso}",
+   "contains": [
+    "sulphites"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "2 unidades"
+   },
+   "per_100g": {
+    "energy_kcal": 234,
+    "protein_g": 3.6,
+    "total_fat_g": 0.8,
+    "saturated_fat_g": 0.1,
+    "monounsaturated_fat_g": 0.3,
+    "polyunsaturated_fat_g": 0.4,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 53.1,
+    "total_sugars_g": 41.7,
+    "dietary_fiber_g": 8.2,
+    "sodium_mg": 7
+   }
+  },
+  {
+   "name": "manzana deshidratada",
+   "also": [
+    "manzanas deshidratadas",
+    "manzanas secas",
+    "manzana seca",
+    "chips de manzana"
+   ],
+   "usda": {
+    "ndb": "09011",
+    "description": "APPLES,DRIED,SULFURED,UNCKD"
+   },
+   "ingredients": "manzanas, {anhídrido sulfuroso}",
+   "contains": [
+    "sulphites"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 235,
+    "protein_g": 0.9,
+    "total_fat_g": 0.3,
+    "saturated_fat_g": 0.1,
+    "monounsaturated_fat_g": 0,
+    "polyunsaturated_fat_g": 0.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 57.2,
+    "total_sugars_g": 57.2,
+    "dietary_fiber_g": 8.7,
+    "sodium_mg": 87
+   }
+  },
+  {
+   "name": "peras deshidratadas",
+   "also": [
+    "pera deshidratada",
+    "peras secas"
+   ],
+   "usda": {
+    "ndb": "09259",
+    "description": "PEARS,DRIED,SULFURED,UNCKD"
+   },
+   "ingredients": "peras, {anhídrido sulfuroso}",
+   "contains": [
+    "sulphites"
+   ],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "¼ taza"
+   },
+   "per_100g": {
+    "energy_kcal": 262,
+    "protein_g": 1.9,
+    "total_fat_g": 0.6,
+    "saturated_fat_g": 0,
+    "monounsaturated_fat_g": 0.1,
+    "polyunsaturated_fat_g": 0.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 62.2,
+    "total_sugars_g": 62.2,
+    "dietary_fiber_g": 7.5,
+    "sodium_mg": 6
+   }
+  },
+  {
+   "name": "goji",
+   "also": [
+    "bayas de goji",
+    "berries de goji",
+    "goji berries"
+   ],
+   "usda": {
+    "ndb": "09110",
+    "description": "GOJI BERRIES,DRIED"
+   },
+   "ingredients": "bayas de goji",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "3 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 317,
+    "protein_g": 14.3,
+    "total_fat_g": 0.4,
+    "saturated_fat_g": 0,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 64.1,
+    "total_sugars_g": 45.6,
+    "dietary_fiber_g": 13,
+    "sodium_mg": 298
+   }
+  },
+  {
+   "name": "coco rallado",
+   "also": [
+    "coco rallado sin azúcar",
+    "coco deshidratado",
+    "coco seco"
+   ],
+   "usda": {
+    "ndb": "12108",
+    "description": "COCONUT MEAT,DRIED (DESICCATED),NOT SWTND"
+   },
+   "ingredients": "coco",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "3 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 638,
+    "protein_g": 6.9,
+    "total_fat_g": 64.5,
+    "saturated_fat_g": 57.2,
+    "monounsaturated_fat_g": 2.7,
+    "polyunsaturated_fat_g": 0.7,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 7.4,
+    "total_sugars_g": 7.4,
+    "dietary_fiber_g": 16.3,
+    "sodium_mg": 37
+   }
+  },
+  {
+   "name": "chía",
+   "also": [
+    "semillas de chía",
+    "semilla de chía"
+   ],
+   "usda": {
+    "ndb": "12006",
+    "description": "CHIA SEEDS,DRIED"
+   },
+   "sugars_not_reported": true,
+   "ingredients": "semillas de chía",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 24,
+    "household_measure": "2 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 374,
+    "protein_g": 16.5,
+    "total_fat_g": 30.7,
+    "saturated_fat_g": 3.3,
+    "monounsaturated_fat_g": 2.3,
+    "polyunsaturated_fat_g": 23.7,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 7.7,
+    "total_sugars_g": 0,
+    "dietary_fiber_g": 34.4,
+    "sodium_mg": 16
+   }
+  },
+  {
+   "name": "sésamo",
+   "also": [
+    "semillas de sésamo",
+    "semilla de sésamo",
+    "ajonjolí"
+   ],
+   "usda": {
+    "ndb": "12023",
+    "description": "SESAME SEEDS,WHOLE,DRIED"
+   },
+   "ingredients": "{semillas de sésamo}",
+   "contains": [
+    "sesame"
+   ],
+   "added": [],
+   "serving": {
+    "g": 18,
+    "household_measure": "2 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 565,
+    "protein_g": 17.7,
+    "total_fat_g": 49.7,
+    "saturated_fat_g": 7,
+    "monounsaturated_fat_g": 18.8,
+    "polyunsaturated_fat_g": 21.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 11.7,
+    "total_sugars_g": 0.3,
+    "dietary_fiber_g": 11.8,
+    "sodium_mg": 11
+   }
+  },
+  {
+   "name": "semillas de maravilla",
+   "also": [
+    "semilla de maravilla",
+    "maravilla",
+    "semillas de girasol",
+    "semilla de girasol"
+   ],
+   "usda": {
+    "ndb": "12036",
+    "description": "SUNFLOWER SD KRNLS,DRIED"
+   },
+   "ingredients": "semillas de maravilla",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 18,
+    "household_measure": "2 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 592,
+    "protein_g": 20.8,
+    "total_fat_g": 51.5,
+    "saturated_fat_g": 4.5,
+    "monounsaturated_fat_g": 18.5,
+    "polyunsaturated_fat_g": 23.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 11.4,
+    "total_sugars_g": 2.6,
+    "dietary_fiber_g": 8.6,
+    "sodium_mg": 9
+   }
+  },
+  {
+   "name": "semillas de zapallo",
+   "also": [
+    "semilla de zapallo",
+    "pepas de zapallo",
+    "semillas de calabaza"
+   ],
+   "usda": {
+    "ndb": "12014",
+    "description": "PUMPKIN&SQUASH SD KRNLS,DRIED"
+   },
+   "ingredients": "semillas de zapallo",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 18,
+    "household_measure": "2 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 581,
+    "protein_g": 30.2,
+    "total_fat_g": 49.1,
+    "saturated_fat_g": 8.7,
+    "monounsaturated_fat_g": 16.2,
+    "polyunsaturated_fat_g": 21,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 4.7,
+    "total_sugars_g": 1.4,
+    "dietary_fiber_g": 6,
+    "sodium_mg": 7
+   }
+  },
+  {
+   "name": "linaza",
+   "also": [
+    "semillas de linaza",
+    "semilla de linaza",
+    "semillas de lino",
+    "linaza entera"
+   ],
+   "usda": {
+    "ndb": "12220",
+    "description": "SEEDS,FLAXSEED"
+   },
+   "ingredients": "semillas de linaza",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 16,
+    "household_measure": "2 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 459,
+    "protein_g": 18.3,
+    "total_fat_g": 42.2,
+    "saturated_fat_g": 3.7,
+    "monounsaturated_fat_g": 7.5,
+    "polyunsaturated_fat_g": 28.7,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 1.6,
+    "total_sugars_g": 1.6,
+    "dietary_fiber_g": 27.3,
+    "sodium_mg": 30
+   }
+  },
+  {
+   "name": "semillas de cáñamo",
+   "also": [
+    "cáñamo",
+    "semillas de cáñamo peladas",
+    "corazones de cáñamo"
+   ],
+   "usda": {
+    "ndb": "12012",
+    "description": "SEEDS,HEMP SD,HULLED"
+   },
+   "ingredients": "semillas de cáñamo peladas",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 30,
+    "household_measure": "3 cucharadas"
+   },
+   "per_100g": {
+    "energy_kcal": 584,
+    "protein_g": 31.6,
+    "total_fat_g": 48.8,
+    "saturated_fat_g": 4.6,
+    "monounsaturated_fat_g": 5.4,
+    "polyunsaturated_fat_g": 38.1,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 4.7,
+    "total_sugars_g": 1.5,
+    "dietary_fiber_g": 4,
+    "sodium_mg": 5
+   }
+  },
+  {
+   "name": "semillas de amapola",
+   "also": [
+    "semilla de amapola",
+    "amapola"
+   ],
+   "usda": {
+    "ndb": "02033",
+    "description": "POPPY SEED"
+   },
+   "ingredients": "semillas de amapola",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 9,
+    "household_measure": "1 cucharada"
+   },
+   "per_100g": {
+    "energy_kcal": 481,
+    "protein_g": 18,
+    "total_fat_g": 41.6,
+    "saturated_fat_g": 4.5,
+    "monounsaturated_fat_g": 6,
+    "polyunsaturated_fat_g": 28.6,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 8.6,
+    "total_sugars_g": 3,
+    "dietary_fiber_g": 19.5,
+    "sodium_mg": 26
+   }
+  },
+  {
+   "name": "amaranto",
+   "also": [
+    "semillas de amaranto"
+   ],
+   "usda": {
+    "ndb": "20001",
+    "description": "AMARANTH GRAIN,UNCKD"
+   },
+   "ingredients": "amaranto",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 45,
+    "household_measure": "¼ taza en crudo"
+   },
+   "per_100g": {
+    "energy_kcal": 352,
+    "protein_g": 13.6,
+    "total_fat_g": 7,
+    "saturated_fat_g": 1.5,
+    "monounsaturated_fat_g": 1.7,
+    "polyunsaturated_fat_g": 2.8,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 58.6,
+    "total_sugars_g": 1.7,
+    "dietary_fiber_g": 6.7,
+    "sodium_mg": 4
+   }
+  },
+  {
+   "name": "lentejas",
+   "also": [],
+   "usda": {
+    "ndb": "16069",
+    "description": "LENTILS,RAW"
+   },
+   "ingredients": "lentejas",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 50,
+    "household_measure": "¼ taza en crudo"
+   },
+   "per_100g": {
+    "energy_kcal": 319,
+    "protein_g": 24.6,
+    "total_fat_g": 1.1,
+    "saturated_fat_g": 0.2,
+    "monounsaturated_fat_g": 0.2,
+    "polyunsaturated_fat_g": 0.5,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 52.7,
+    "total_sugars_g": 2,
+    "dietary_fiber_g": 10.7,
+    "sodium_mg": 6
+   }
+  },
+  {
+   "name": "garbanzos",
+   "also": [],
+   "usda": {
+    "ndb": "16056",
+    "description": "CHICKPEAS (GARBANZO BNS,BENGAL GM),MATURE SEEDS,RAW"
+   },
+   "ingredients": "garbanzos",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 50,
+    "household_measure": "¼ taza en crudo"
+   },
+   "per_100g": {
+    "energy_kcal": 339,
+    "protein_g": 20.5,
+    "total_fat_g": 6,
+    "saturated_fat_g": 0.6,
+    "monounsaturated_fat_g": 1.4,
+    "polyunsaturated_fat_g": 2.7,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 50.8,
+    "total_sugars_g": 10.7,
+    "dietary_fiber_g": 12.2,
+    "sodium_mg": 24
+   }
+  },
+  {
+   "name": "cacao en polvo",
+   "also": [
+    "cacao amargo",
+    "cacao en polvo sin azúcar"
+   ],
+   "usda": {
+    "ndb": "19165",
+    "description": "COCOA,DRY PDR,UNSWTND"
+   },
+   "ingredients": "cacao en polvo",
+   "contains": [],
+   "added": [],
+   "serving": {
+    "g": 5,
+    "household_measure": "1 cucharada"
+   },
+   "per_100g": {
+    "energy_kcal": 285,
+    "protein_g": 19.6,
+    "total_fat_g": 13.7,
+    "saturated_fat_g": 8.1,
+    "monounsaturated_fat_g": 4.6,
+    "polyunsaturated_fat_g": 0.4,
+    "trans_fat_g": 0,
+    "cholesterol_mg": 0,
+    "available_carbohydrates_g": 20.9,
+    "total_sugars_g": 1.8,
+    "dietary_fiber_g": 37,
+    "sodium_mg": 21
+   }
+  }
+ ]
+}

@@ -49,3 +49,14 @@ export function devolverEtiqueta({ pdf, html, result }, cuerpo) {
   const { cut, freeEnd, lengthMm, variant } = result;
   return { pdf: base64(pdf), html: h, result: { cut, freeEnd, lengthMm, variant } };
 }
+
+/**
+ * Por qué no hay navegador: se acabaron los minutos del día («limite_dia») o hay que esperar un poco («espera», con los
+ * segundos). limites: función que consulta puppeteer.limits (si falla, 20 s: el plan gratis abre uno cada 20 s).
+ */
+export async function porQueSinNavegador(detalle, limites) {
+  if (/time limit exceeded/i.test(detalle)) return { status: 429, cuerpo: { code: 'limite_dia' } };
+  if (!/429|limit/i.test(detalle)) return { status: 503, cuerpo: { code: 'sin_navegador' } };
+  const ms = await limites().then((l) => l.timeUntilNextAllowedBrowserAcquisition, () => null);
+  return { status: 429, cuerpo: { code: 'espera', segundos: Math.min(60, Math.max(1, Math.ceil((ms || 20_000) / 1000))) } };
+}

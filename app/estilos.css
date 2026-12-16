@@ -124,7 +124,6 @@ body{background:#F8F3E8}
 .item.si{margin:0 -16px;padding:10px 16px;background:var(--sup2);outline:2px solid transparent;outline-offset:-2px}
 .item.si+.item{border-top-color:transparent}
 .item .n{flex:1 1 130px;min-width:0;font-weight:700;overflow-wrap:anywhere}
-.item .extra{flex-basis:100%}
 .cont{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
 .app .cont button{display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup);color:var(--accion)}
 .app .cont button[aria-disabled="true"]{color:var(--texto2);border-style:dashed}
@@ -132,7 +131,6 @@ body{background:#F8F3E8}
 .cont output.si{color:var(--accion)}
 .chip{display:inline-block;min-height:48px;padding:12px 16px;border-radius:999px;font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));background:var(--sup2);color:var(--texto)}
 .app .chip{border:1.5px solid var(--borde)}
-.chip b{color:var(--accion);text-decoration:underline;text-underline-offset:3px}
 
 .opcion{display:flex;align-items:center;gap:14px;min-height:calc(56px * var(--ts,1));padding:10px 0;border-top:1.5px solid var(--sup2);cursor:pointer}
 .opcion:first-child{border-top:0}
@@ -267,14 +265,51 @@ body{background:#F8F3E8}
 .buscar-caja{position:relative;display:flex;align-items:center}
 .buscar-caja svg.i{position:absolute;left:14px;color:var(--texto2);pointer-events:none}
 .app .campo.buscar input{padding-left:calc(16px + 30px * var(--ts,1))}
-.resumen{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:100%;min-height:calc(56px * var(--ts,1));padding:10px 14px;border-radius:var(--r-medio);font-weight:600;text-align:left}
+.resumen{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:var(--r-medio);font-weight:600}
 .app .resumen{background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
 .resumen svg.i{color:var(--aviso);stroke-width:2.8}
-.resumen .tx{flex:1 1 180px;min-width:0}
-.resumen .ver{font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
-.app .resumen[aria-pressed="true"]{border-width:3px}
-.filtro{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;padding:4px 4px 4px 14px;border-radius:var(--r-medio);background:var(--sup2);font-weight:600}
-.app .filtro .btn{width:auto;flex:none}
+.resumen .tx{flex:1;min-width:0}
+/* Filtros de Productos (16-12-2026): junto al buscador; si no caben (letra grande), bajan a su propia línea */
+.busca-fila{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+.busca-fila .campo{flex:999 1 calc(150px * var(--ts,1));min-width:0}
+.app .campo input[type="search"]{min-width:0}
+.filtros{display:flex;flex:1 0 auto}
+.filtrar{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1 0 auto;min-height:56px;padding:0 14px;font-weight:700}
+.app .filtrar{border:1.5px solid var(--borde);border-radius:var(--r-chico);background:var(--sup)}
+.app .filtros.on .filtrar{background:var(--accion);color:var(--sobre-accion);border-color:var(--accion)}
+.app .filtros.on .filtrar:first-child{border-start-end-radius:0;border-end-end-radius:0;padding-inline:12px 8px}
+.app .filtros.on .equis{flex:0 0 48px;padding:0;border-start-start-radius:0;border-end-start-radius:0;border-inline-start:1.5px solid var(--sobre-accion)}
+.app .opf{display:flex;align-items:center;gap:12px;width:100%;min-height:calc(60px * var(--ts,1));padding:8px 0;border-top:1.5px solid var(--sup2)}
+.app .opf:first-child{border-top:0}
+.opf .m{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:2px solid var(--borde)}
+.opf .m svg.i{width:18px;height:18px;stroke-width:3}
+.opf[aria-pressed="true"] .m{background:var(--accion);color:var(--sobre-accion);border-color:var(--accion)}
+.opf .n{display:block;font-weight:700}
+.opf .d{display:block;color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
+/* Imprimir: el peso («100 g ▾») a la izquierda de − y + */
+.abajo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%}
+.abajo .chip{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding-inline:16px 12px;text-align:start}
+.abajo .chip svg.i{width:calc(20px * var(--ts,1));height:calc(20px * var(--ts,1));color:var(--accion);stroke-width:2.6}
+.pila{display:flex;flex-direction:column;gap:8px}
+.centro.pila{align-items:center;gap:16px;padding-top:24px}
+.completar{display:flex;flex-direction:column;gap:10px}
+.app .detalle summary{display:inline-flex;min-height:48px;padding:0 4px;font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--texto2);text-decoration:underline;text-underline-offset:4px}
+.detalle p{color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));overflow-wrap:anywhere}
+.datos-internet{gap:0}
+.app .datos-internet h2{margin-top:16px;font-size:calc(18px * var(--ts,1));line-height:calc(24px * var(--ts,1))}
+.resumen .parte{display:inline-block}
+/* Receta de una mezcla */
+.rec-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-top:1.5px solid var(--sup2)}
+.rec-fila:first-child{border-top:0}
+.rec-fila .n{flex:1 1 calc(100% - 60px);min-width:0;font-weight:700;overflow-wrap:anywhere}
+.rec-g{display:inline-flex;align-items:center;gap:8px}
+.app .rec-g input{width:calc(96px * var(--ts,1));min-height:48px;padding:8px 12px;border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup);font-size:calc(18px * var(--ts,1));line-height:calc(26px * var(--ts,1))}
+.app .rec-g input[aria-invalid="true"]{border:3px solid var(--aviso)}
+.rec-pct{flex:1;min-width:calc(64px * var(--ts,1));font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.app .rec-fila .cerrar{margin:0}
+.rec-nota{flex-basis:100%}
+.app select{width:100%;min-height:56px;padding:10px 12px;border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup);font:inherit;color:inherit;font-size:calc(17px * var(--ts,1));line-height:calc(25px * var(--ts,1))}
+.app select.rec-tabla{min-height:48px}
 .rellenar{gap:8px}
 .dos-lineas{display:flex;flex-direction:column;align-items:center}
 .dos-lineas small{font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--sobre-accion-2)}

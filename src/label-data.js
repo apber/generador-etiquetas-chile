@@ -10,6 +10,7 @@ import { componentAsIngredient, formatProblems, segments, startsWithAllergen, wo
 import { checkClaims } from './claims.js';
 import { isValidEan13 } from './ean13.js';
 import { ALERT_TEXTS, LABEL_TEXT, SEAL_NAMES } from './i18n/es.js';
+import { withReferenceTable } from './reference/record.js';
 
 export const DEFAULT_OPTIONS = {
   decimals: DEFAULT_DECIMALS,
@@ -210,7 +211,7 @@ export function buildLabelData(store, request, options = {}) {
       // Origin of what was used: the component's own record unless told otherwise, at print time (request.origin)
       // or in the recipe (country_of_origin of the component); a print-time value wins.
       const originOverride = request.origin?.[c.product] ?? (alt ? null : c.country_of_origin ?? null);
-      return { recipeProduct: c.product, id: alt ?? c.product, g: c.g_per_100g, order, originOverride };
+      return { recipeProduct: c.product, id: alt ?? c.product, g: c.g_per_100g, order, originOverride, table: c.table };
     });
     variantUsed = chosen.map((c) => ({ component: c.recipeProduct, used: c.id }));
     // A component still to complete (status pending) counts as missing: it has no data yet
@@ -222,7 +223,8 @@ export function buildLabelData(store, request, options = {}) {
 
     // Heaviest first; ties keep the recipe order
     const parts = chosen
-      .map((c) => ({ ...c, data: simpleData(products.get(c.id), true) }))
+      // table: 'reference' = the nutrition table kept from a reference (internet) instead of the supplier's
+      .map((c) => ({ ...c, data: simpleData(c.table === 'reference' ? withReferenceTable(products.get(c.id)) : products.get(c.id), true) }))
       .sort((a, b) => b.g - a.g || a.order - b.order);
     for (const p of parts) {
       // A component's missing origin does not count when the origin was given for the mix

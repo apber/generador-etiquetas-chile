@@ -1,6 +1,7 @@
 // Datos de la empresa en el dispositivo. Son los mismos archivos de la carpeta de OneDrive (la que dice la configuración del entorno):
 //   company.json · products/<id>.json · marca/assets.json y sus imágenes · registro/impresiones.json · para-imprimir/<id>.json
 // Cada archivo se guarda en la copia local con la clave «f:<ruta>»; los cambios quedan marcados para subirlos.
+//   pedidos/<id>.json (datos pedidos) · referencias/alimentos.json (biblioteca propia, opcional)
 // Lo propio de este dispositivo (tamaño de letra, lo elegido para imprimir) no se sube.
 
 import { useEffect, useState } from '../../vendor/preact-htm.js';
@@ -16,6 +17,8 @@ export const estado = {
   catalog: null,
   marca: null,          // { assets (assets.json), urls: { archivo: blob URL }, textos: { archivo.svg: texto }, huella }
   impresiones: [],      // registro de impresiones, la más nueva al final
+  pedidos: new Map(),   // productos con «Pedir que lo completen»: id → { fecha, nombre, motivo } (pedidos/<id>.json)
+  alimentos: [],        // biblioteca de alimentos propia de la empresa (referencias/alimentos.json; opcional)
   paraImprimir: [],     // trabajos mandados desde el teléfono al computador
   app: {},             // app.json: impresora, papel y marca de la impresora (para toda la empresa)
   ajustes: { ts: 1 },   // de este dispositivo: tamaño de letra y teléfono preparado para imprimir
@@ -83,6 +86,8 @@ export async function cargar() {
     if (v.contenido?.id) estado.products.set(v.contenido.id, v.contenido);
   }
   estado.impresiones = (await leerArchivo('registro/impresiones.json')) ?? [];
+  estado.pedidos = new Map((await bd.todos('f:pedidos/')).filter(([, v]) => v.contenido?.id).map(([, v]) => [v.contenido.id, v.contenido]));
+  estado.alimentos = (await leerArchivo('referencias/alimentos.json'))?.foods ?? [];
   estado.paraImprimir = (await bd.todos('f:para-imprimir/')).map(([, v]) => v.contenido).filter(Boolean)
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
   estado.ajustes = { ts: 1, ...((await bd.leer('ajustes')) ?? {}) };
@@ -192,6 +197,19 @@ export async function guardarAjustes(cambios) {
 export async function guardarSeleccion(sel) {
   estado.seleccion = sel;
   await bd.guardar('seleccion', sel);
+  avisarCambio();
+}
+/** «Pedir que lo completen»: queda en la carpeta de datos (pedidos/<id>.json) para quien ayuda con los datos. */
+export async function pedirDatos(p, motivo) {
+  const pedido = { id: p.id, nombre: p.product_name, fecha: new Date().toISOString(), motivo };
+  await escribir(`pedidos/${p.id}.json`, pedido);
+  estado.pedidos.set(p.id, pedido);
+  avisarCambio();
+}
+export async function quitarPedido(id) {
+  if (!estado.pedidos.has(id)) return;
+  await borrarArchivo(`pedidos/${id}.json`);
+  estado.pedidos.delete(id);
   avisarCambio();
 }
 export async function agregarParaImprimir(trabajo) {

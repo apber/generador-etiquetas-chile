@@ -10,6 +10,7 @@ import { avisos } from '../productos-info.js';
 import { textoAviso } from '../avisos.js';
 import { esTelefono } from './imprimir.js';
 import { nombreCampo } from './datos.js';
+import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 
 // Las fotos elegidas sobreviven al ir y volver de la cámara (la página puede recargarse en algunos teléfonos)
 let fotosNuevo = [];
@@ -92,7 +93,8 @@ export function Lectura({ id }) {
     ...avisos(p.id).map((a) => ({ texto: textoAviso(a).texto, accion: textoAviso(a).accion, ir: `/productos/${p.id}/datos` })),
   ];
   const n = faltan.length;
-  return html`<${Pantalla} sec="productos" cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.nuevo.donde} />`}>
+  return html`<${Pantalla} sec="productos" cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.nuevo.donde} />`}
+    fijo=${vieneDeImprimir() && html`<${IrAImprimir} />`}>
     <div class="gran-ico">${n || confirmando ? html`<${Ico} n=${n ? 'alerta' : 'info'} />` : html`<${Ico} n="check" />`}</div>
     <h1>${n ? T.nuevo.faltaT(n) : confirmando ? T.nuevo.confirmando : T.nuevo.listoT}</h1>
     <p>${n ? T.nuevo.faltaD : confirmando ? '' : T.nuevo.listoD}</p>

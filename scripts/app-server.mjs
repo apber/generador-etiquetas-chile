@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { renderLabelPdf } from '../src/render/label-pdf.js';
 import { appLabelFontsCss } from '../src/node/app-fonts.js';
+import { buscarReferencia } from '../worker/referencia.js';
 import { prepararEtiqueta, devolverEtiqueta } from '../worker/etiqueta.js';
 
 const RAIZ = join(fileURLToPath(import.meta.url), '..', '..');
@@ -43,6 +44,9 @@ async function api(req, res, ruta) {
       return json(res, 200, devolverEtiqueta(r, cuerpo));
     } finally { await pg.close(); }
   }
+  if (ruta === '/api/referencia' && req.method === 'POST') {
+    return json(res, 200, await buscarReferencia(JSON.parse(await leerCuerpo(req)), { clave: process.env.USDA_API_KEY, fetchImpl: fetch }));
+  }
   if (ruta.startsWith('/api/gemini/') && req.method === 'POST') {
     const clave = process.env.GEMINI_API_KEY;
     if (!clave) return json(res, 503, { error: { message: 'Falta GEMINI_API_KEY en el servidor local.', status: 'UNAVAILABLE' } });
@@ -72,3 +76,5 @@ createServer(async (req, res) => {
     json(res, 500, { error: String(e.message ?? e) });
   }
 }).listen(PORT, () => console.log(`App: http://localhost:${PORT}/app/`));
+
+process.on('SIGTERM', async () => { await navegador?.close().catch(() => {}); process.exit(0); });

@@ -22,3 +22,15 @@ export function esDeInternet(p) {
   const fuente = (p.sources ?? []).find((s) => s.id === id);
   return Boolean(fuente && fuente.level >= 3);
 }
+
+/** Código de un aviso sin su detalle ni el ingrediente («pasas/reference_data:f1» → «reference_data»). */
+export const codigoBase = (code) => String(code).split('/').pop().split(':')[0];
+
+/** Cantidades de una receta en porcentaje (2 decimales; suman 100 justo). gramos: [número]. */
+export function aPorcentaje(gramos) {
+  const total = gramos.reduce((s, g) => s + g, 0);
+  if (!(total > 0)) return gramos.map(() => 0);
+  const p = gramos.map((g) => Math.round((g / total) * 10000));
+  p[p.indexOf(Math.max(...p))] += 10000 - p.reduce((s, x) => s + x, 0);   // el redondeo va al más grande
+  return p.map((x) => x / 100);
+}

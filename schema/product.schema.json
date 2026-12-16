@@ -37,6 +37,11 @@
       "type": "array",
       "items": { "$ref": "#/$defs/source" }
     },
+    "nutrition_reference": {
+      "description": "Reference table (internet) kept next to the supplier's, with its sources. A mix recipe may use it for this component. Only the table: ingredients, allergens and origin are always the record's.",
+      "type": "object", "required": ["nutrition", "sources"], "additionalProperties": false,
+      "properties": { "nutrition": { "$ref": "#/$defs/nutrition" }, "sources": { "type": "array", "items": { "$ref": "#/$defs/source" } } }
+    },
     "confirmed_alerts": {
       "description": "User decisions on alerts (e.g. print without a missing datum, remove an automatic seal), with date.",
       "type": "array",
@@ -219,6 +224,10 @@
               "country_of_origin": {
                 "description": "Origin of this component in the mix when it differs from its own record (by default the mix uses the origin of the component's record).",
                 "type": "string", "minLength": 1
+              },
+              "table": {
+                "description": "Nutrition table used for this component: the one of its record (default) or the reference one kept in its record (nutrition_reference), chosen by the user.",
+                "enum": ["record", "reference"]
               },
               "alternatives": {
                 "description": "Products that may replace this one at print time (the recipe product is the default).",

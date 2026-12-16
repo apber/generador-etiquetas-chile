@@ -1,7 +1,9 @@
 // Etiquetas en la app: datos de cada presentación, vista previa, PDF de cada etiqueta y la hoja para imprimir (la arma
 // el dispositivo, sin internet). Cada etiqueta hecha queda en la carpeta de datos (etiquetas/<clave>.pdf y .json,
 // src/app-label.js), así que se sincroniza con el otro dispositivo; las que se hacen por adelantado
-// (scripts/preparar-etiquetas.mjs) llegan igual. Solo una etiqueta que no está hecha se le pide al servidor.
+// (scripts/preparar-etiquetas.mjs) llegan igual. Solo una etiqueta que no está hecha se le pide al servidor. Si el
+// servidor falla o no hay internet, se imprime la etiqueta de respaldo: la misma plantilla, armada en este dispositivo
+// (16-12-2026). La de respaldo no se guarda: la próxima vez se vuelve a pedir la del servidor.
 
 import { labelMarkup, layoutLabel } from '../../src/template/label.js';
 import { cleanLabel, LABEL_FONTS } from '../../src/render/label-pdf.js';
@@ -41,11 +43,13 @@ async function guardada(clave) {
 }
 
 /** Guarda una etiqueta nueva y borra las anteriores de la misma presentación (quedaron viejas). */
+const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 async function guardar(clave, id, pedido, d, r) {
   const f = labelFiles(clave);
   const peso = d.front?.netWeight?.g ?? pedido.peso ?? null;
   const variante = pedido.variante ?? {};
-  const misma = (m) => m?.producto === id && m.peso === peso && JSON.stringify(m.variante ?? {}) === JSON.stringify(variante);
+  const receta = pedido.receta ?? null;   // receta «solo esta vez»: no reemplaza a la etiqueta de la receta guardada
+  const misma = (m) => m?.producto === id && m.peso === peso && igual(m.variante ?? {}, variante) && igual(m.receta, receta);
   for (const [k, v] of await bd.todos(`f:${LABELS_FOLDER}/`)) {
     if (!k.endsWith('.json') || k === `f:${f.meta}` || !misma(v.contenido)) continue;
     const ruta = k.slice(2);
@@ -53,7 +57,7 @@ async function guardar(clave, id, pedido, d, r) {
     await borrarArchivo(ruta.replace(/\.json$/, '.pdf'));
   }
   await escribir(f.pdf, new Blob([r.pdf], { type: 'application/pdf' }));
-  await escribir(f.meta, labelMeta({ productId: id, peso, variante, html: r.html, result: r.result, fecha: new Date().toISOString() }));
+  await escribir(f.meta, labelMeta({ productId: id, peso, variante, receta, html: r.html, result: r.result, fecha: new Date().toISOString() }));
   avisarCambio('subir');   // para que se suba (lo que se ve no cambia: la etiqueta es la misma)
 }
 
@@ -105,21 +109,70 @@ async function conImagenes(html) {
  * Sin internet y sin PDF guardado: Error con code 'sin_conexion'.
  */
 const enCamino = new Map();   // clave → pedido al servidor en curso (la misma etiqueta no se pide dos veces a la vez)
-export async function etiquetaPdf(id, pedido = {}) {
+export async function etiquetaPdf(id, pedido = {}, { quedan = 0 } = {}) {
   const d = datosEtiqueta(id, pedido);
   if (d.incomplete) { const e = new Error('incompleta'); e.code = 'incompleta'; e.datos = d; throw e; }
   const clave = await claveEtiqueta(id, d);
   const g = await guardada(clave);
   if (g) return g;
-  if (!enCamino.has(clave)) enCamino.set(clave, pedirEtiqueta(clave, id, pedido, d).finally(() => enCamino.delete(clave)));
+  if (!enCamino.has(clave)) enCamino.set(clave, pedirEtiqueta(clave, id, pedido, d, quedan).finally(() => enCamino.delete(clave)));
   return enCamino.get(clave);
 }
 
-async function pedirEtiqueta(clave, id, pedido, d) {
+const esperar = (s) => new Promise((ok) => { setTimeout(ok, s * 1000); });
+async function pedirEtiqueta(clave, id, pedido, d, quedan) {
   const assets = await imagenesEtiqueta({ comoData: true });
-  const r = await api.etiqueta({ labelData: d, company: empresaPara(id), assets, marca: nombresMarca() });
+  let r;
+  for (let intento = 1; !r; intento++) {
+    try {
+      r = await api.etiqueta({ labelData: d, company: empresaPara(id), assets, marca: nombresMarca(), quedan });
+    } catch (e) {
+      // «espera»: el servidor puede abrir un navegador nuevo en unos segundos (uno cada 20 s en el plan gratis)
+      if (e.code !== 'espera' || intento >= 3) throw e;
+      await esperar((e.info?.segundos ?? 20) + 1);
+    }
+  }
   await guardar(clave, id, pedido, d, r);
   return { pdf: r.pdf, html: r.html, result: r.result };
+}
+
+const CON_RESPALDO = new Set(['servidor', 'espera', 'limite', 'sin_conexion', 'sin_servidor', 'sin_permiso']);
+/**
+ * Prepara las etiquetas de una lista (para Revisar). Primero las que ya están hechas; después pide las demás al
+ * servidor, de a una. alAvanzar(estado) recibe, en cada paso, { listo, hechas: [id], problemas: [{ id, code }],
+ * respaldo: [{ id, code, detalle }] }. Las de respaldo se imprimen con la etiqueta armada en este dispositivo.
+ */
+export async function prepararLista(lista, alAvanzar, sigue = () => true) {
+  const r = { hechas: [], problemas: [], respaldo: [] };
+  const avance = (listo = false) => sigue() && alAvanzar({ listo, hechas: [...r.hechas], problemas: [...r.problemas], respaldo: [...r.respaldo] });
+  const faltan = [];
+  for (const it of lista) {
+    const d = datosEtiqueta(it.id, it);
+    if (d.incomplete) r.problemas.push({ id: it.id, code: 'incompleta' });
+    else if (await guardada(await claveEtiqueta(it.id, d))) r.hechas.push(it.id);
+    else faltan.push(it);
+  }
+  avance();
+  for (const [i, it] of faltan.entries()) {
+    if (!sigue()) return;   // la lista o los datos cambiaron: sigue la vuelta nueva
+    try {
+      await etiquetaPdf(it.id, it, { quedan: faltan.length - i - 1 });
+      r.hechas.push(it.id);
+    } catch (e) {
+      const code = e.code ?? 'servidor';
+      const local = CON_RESPALDO.has(code) && await vistaPrevia(it.id, it).catch(() => null);
+      if (local?.html) r.respaldo.push({ id: it.id, code, detalle: String(e.message ?? e) });
+      else r.problemas.push({ id: it.id, code, detalle: String(e.message ?? e) });
+    }
+    avance();
+  }
+  avance(true);
+}
+
+/** ¿Todas las etiquetas de la lista tienen su PDF del servidor? (si no, la hoja se imprime como página). */
+export async function conPdf(lista) {
+  for (const it of lista) if (!(await guardada(await claveEtiqueta(it.id, datosEtiqueta(it.id, it))))) return false;
+  return true;
 }
 
 /** Para que el servidor devuelva la etiqueta con «@marca:archivo» en vez de cada imagen. */
@@ -155,14 +208,16 @@ export async function planHojas(lista) {
 
 /**
  * La hoja para imprimir como página (para la ventana de imprimir del teléfono, 18-11-2026: Chrome en Android no muestra
- * un PDF dentro de la app). Usa la etiqueta guardada (la misma del PDF) con las imágenes del dispositivo.
+ * un PDF dentro de la app). Usa la etiqueta guardada (la misma del PDF) con las imágenes del dispositivo o, si no hay,
+ * la de respaldo armada aquí.
  * Devuelve { plan, etiquetas: [html por índice del plan] }.
  */
 export async function hojaPagina(lista) {
   const items = [], etiquetas = [];
   for (const it of lista) {
-    const e = await etiquetaPdf(it.id, it);
-    const h = await conImagenes(e.html);
+    const e = await vistaPrevia(it.id, it);
+    if (!e.html) throw new Error(`Falta la etiqueta de ${it.id}`);
+    const h = e.html;
     for (let k = 0; k < it.n; k++) { items.push({ id: it.id, cut: e.result.cut, freeEnd: e.result.freeEnd }); etiquetas.push(h); }
   }
   return { plan: planSheet(items, { paper: 'letter' }), etiquetas };
