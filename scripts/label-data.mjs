@@ -30,8 +30,9 @@ for (const id of ids) {
   }
   if (d.incomplete) continue;
   console.log(`  Eslogan: ${d.front.slogan} | Sellos: ${d.front.sealNames.join(', ') || 'ninguno'} | Peso neto: ${d.front.netWeight.text}`);
-  console.log(`  ${d.nutrition.serving?.text} | ${d.nutrition.servingsPerPackage?.label}${d.nutrition.note ? ` | ${d.nutrition.note}` : ''}`);
-  for (const r of d.nutrition.rows) {
+  if (!d.nutrition) console.log(`  Sin tabla nutricional (exenta: ${d.tableExemption?.kind}; RSA art. 115 b ii)`);
+  else console.log(`  ${d.nutrition.serving?.text} | ${d.nutrition.servingsPerPackage?.label}${d.nutrition.note ? ` | ${d.nutrition.note}` : ''}`);
+  for (const r of d.nutrition?.rows ?? []) {
     const label = `${'  '.repeat(r.indent)}${NUTRIENT_LABELS[r.key]}`;
     console.log(`    ${label.padEnd(28)} ${(r.per100g?.text ?? '—').padStart(7)} ${(r.perServing?.text ?? '—').padStart(7)}`);
   }

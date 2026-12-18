@@ -1,7 +1,7 @@
 // «Datos del producto» (ronda 2: «Ver los datos leídos», agrupado por estado), los editores de un dato y las fotos.
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { T } from '../../textos.js';
-import { Cab, Btn, Nota, Info, Ico, ir, avisar, fecha } from '../ui.js';
+import { Cab, Btn, Nota, Info, Ico, Opcion, ir, avisar, fecha } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, leerArchivo } from '../datos/almacen.js';
 import { avisos, noDice, avisoDeCampo } from '../productos-info.js';
@@ -31,9 +31,11 @@ function datosDe(p) {
   const out = [];
   const c = p.composition ?? {};
   const s = p.nutrition?.serving;
+  // Una infusión o especia sin tabla (18-12-2026) no muestra las filas vacías de la tabla
+  const sinTabla = p.nutrition_exempt && !Object.keys(p.nutrition?.per_100g ?? {}).length;
   if (p.type === 'simple') {
-    out.push({ k: 'serving', n: T.datos.porcion, v: s ? `${s.household_measure ? `${s.household_measure} ` : ''}(${num(s.g)} g)` : T.datos.nada });
-    for (const n of NUTRIENTS) {
+    if (!sinTabla) out.push({ k: 'serving', n: T.datos.porcion, v: s ? `${s.household_measure ? `${s.household_measure} ` : ''}(${num(s.g)} g)` : T.datos.nada });
+    for (const n of sinTabla ? [] : NUTRIENTS) {
       const v = p.nutrition?.per_100g?.[n.key];
       if (!v && n.group !== 'mandatory') continue;
       out.push({ k: n.key, n: NUTRIENT_LABELS[n.key], v: v ? num(v.value) : T.datos.nada });
@@ -43,6 +45,9 @@ function datosDe(p) {
     out.push({ k: 'may_contain', n: T.datos.puede, v: c.may_contain == null ? T.datos.nada : nombreAlergenos(c.may_contain) || 'Nada', largo: true });
     out.push({ k: 'country_of_origin', n: T.datos.origen, v: c.country_of_origin ?? T.datos.nada });
     out.push({ k: 'storage', n: T.datos.conservacion, v: c.storage ?? estado.company?.default_storage ?? T.datos.nada, largo: true });
+    // Infusiones y especias (18-12-2026): si lleva tabla y, en una infusión, cómo se prepara
+    out.push({ k: 'nutrition_exempt', n: T.datos.tablaNut, v: T.datos.exenta[p.nutrition_exempt ?? 'no'] });
+    if (p.nutrition_exempt === 'stimulant' || c.usage_instructions) out.push({ k: 'usage_instructions', n: T.datos.preparacion, v: c.usage_instructions ?? T.datos.nada, largo: true });
   }
   out.push({ k: 'description', n: T.datos.descripcion, v: (p.description ?? []).join(' / '), largo: true, fijo: true });
   if (p.highlight?.length) out.push({ k: 'highlight', n: T.datos.destacado, v: p.highlight.join(' / '), largo: true, fijo: true });
@@ -69,12 +74,13 @@ export async function confirmarCampo(id, campo, texto) {
 }
 
 /** Campo editable de un aviso (para «Arreglar»). */
-const EDITABLE = new Set(['serving', 'ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage', ...NUTRIENTS.map((n) => n.key)]);
+const EDITABLE = new Set(['serving', 'ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage', 'usage_instructions',
+  'nutrition_exempt', ...NUTRIENTS.map((n) => n.key)]);
 const campoDeAviso = (a) => {
   const base = codigoBase(a.code);
   if (base === 'missing_nutrient') return a.params?.key;
   return { missing_may_contain: 'may_contain', missing_contains: 'contains', missing_origin: 'country_of_origin', missing_ingredients: 'ingredients',
-    missing_serving: 'serving' }[base] ?? null;
+    missing_serving: 'serving', missing_preparation: 'usage_instructions', exempt_other_ingredients: 'ingredients' }[base] ?? null;
 };
 
 export function Datos({ id }) {
@@ -100,7 +106,7 @@ export function Datos({ id }) {
       return html`<div class="nota" key=${a.code}><${Ico} n="alerta" /><span class="tx">${t.texto}</span>
         <div class="fila-botones" style="flex-basis:100%">
           ${campo && EDITABLE.has(campo) && html`<${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/editar/${campo}`)}>${T.nuevo.escribir}<//>`}
-          ${(a.code === 'missing_may_contain' || a.code === 'missing_origin') && html`<${Btn} tipo="secundario" chico onClick=${() => proveedorNoDice(id, campo)}>${T.revisar.noDice}<//>`}
+          ${(a.code === 'missing_may_contain' || a.code === 'missing_origin') && html`<${Btn} tipo="secundario" chico ico="nodice" onClick=${() => proveedorNoDice(id, campo)}>${T.revisar.noDice}<//>`}
           ${codigoBase(a.code) === 'missing_nutrient' && simple && html`<${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/internet`)}>${T.lista.rellenar}<//>`}
           <${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/fotos`)}>${T.nuevo.sacarCerca}<//></div></div>`;
     })}
@@ -121,7 +127,8 @@ export function Datos({ id }) {
 // ---- Editar un dato ----
 const esNutriente = (k) => NUTRIENTS.some((n) => n.key === k);
 export const nombreEditor = (campo) => (esNutriente(campo) ? NUTRIENT_LABELS[campo] : { serving: T.datos.porcion, ingredients: T.datos.ingredientes, contains: T.datos.contiene,
-  may_contain: T.datos.puede, country_of_origin: T.datos.origen, storage: T.datos.conservacion }[campo]);
+  may_contain: T.datos.puede, country_of_origin: T.datos.origen, storage: T.datos.conservacion, usage_instructions: T.datos.preparacion,
+  nutrition_exempt: T.datos.tablaNut }[campo]);
 
 export function Editar({ id, campo }) {
   const p = estado.products.get(id);
@@ -143,6 +150,7 @@ export function EditorCampo({ id, campo, alGuardar }) {
     if (campo === 'serving') return { g: p.nutrition?.serving?.g ?? '', m: p.nutrition?.serving?.household_measure ?? '' };
     if (campo === 'contains' || campo === 'may_contain') return new Set(c[campo] ?? []);
     if (campo === 'ingredients') return sinLlaves(c.ingredients);
+    if (campo === 'nutrition_exempt') return p.nutrition_exempt ?? 'no';
     return c[campo] ?? '';
   };
   const [v, setV] = useState(inicial);
@@ -156,6 +164,13 @@ export function EditorCampo({ id, campo, alGuardar }) {
   };
   const guardar = async () => {
     const q = structuredClone(p);
+    if (campo === 'nutrition_exempt') {   // no es un dato leído: solo dice si el producto lleva tabla
+      if (v === 'no') delete q.nutrition_exempt; else q.nutrition_exempt = v;
+      await guardarProducto(q);
+      avisar(T.datos.exentaGuardada(v), () => guardarProducto(p));
+      alGuardar?.();
+      return;
+    }
     q.field_states = { ...(q.field_states ?? {}), [campo]: 'confirmed' };
     if (esNutriente(campo)) {
       const x = Number(String(v).replace(',', '.'));
@@ -172,10 +187,11 @@ export function EditorCampo({ id, campo, alGuardar }) {
       q.composition.ingredients = marcarAlergenos(v.trim(), q.composition.contains ?? []);
     } else {
       if (campo === 'country_of_origin' && !String(v).trim()) { setErr('Escribe el país, por ejemplo Chile.'); return; }
+      if (campo === 'usage_instructions' && !String(v).trim()) { setErr(T.datos.preparacionFalta); return; }
       q.composition[campo] = String(v).trim() || null;
     }
     q.sources = fuenteApp();
-    q.composition.field_sources = { ...(q.composition.field_sources ?? {}), ...(['ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage'].includes(campo) ? { [campo]: 'app' } : {}) };
+    q.composition.field_sources = { ...(q.composition.field_sources ?? {}), ...(['ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage', 'usage_instructions'].includes(campo) ? { [campo]: 'app' } : {}) };
     if (!Object.keys(q.composition.field_sources).length) delete q.composition.field_sources;
     // Con el dato escrito, «El proveedor no lo dice» deja de valer
     const aviso = avisoDeCampo(campo);
@@ -195,12 +211,21 @@ export function EditorCampo({ id, campo, alGuardar }) {
       <div class="tarjeta lista">${estado.catalog.allergens.filter((a) => a.group !== 'gluten_cereals' || campo === 'may_contain').map((a) => html`<label class="opcion" key=${a.id}>
         <input type="checkbox" style="width:28px;height:28px;margin:0 10px" checked=${v.has(a.id)} onChange=${(e) => { const s = new Set(v); if (e.target.checked) s.add(a.id); else s.delete(a.id); setV(s); }} />
         <span class="tx"><span class="n">${a.name.es}</span></span></label>`)}</div>`}
-    ${['ingredients', 'storage', 'country_of_origin'].includes(campo) && html`<div class="campo"><label for="t">${nombreCampo}</label>
-      <textarea id="t" rows=${campo === 'country_of_origin' ? 1 : 5} onInput=${(e) => { setV(e.target.value); setErr(null); }}>${v}</textarea>
-      ${campo === 'ingredients' && html`<span class="ayuda">Como en la bolsa. Los alérgenos de «Contiene» salen en negrita solos.</span>`}</div>`}
+    ${['ingredients', 'storage', 'country_of_origin', 'usage_instructions'].includes(campo) && html`<div class="campo"><label for="t">${nombreCampo}</label>
+      <textarea id="t" rows=${campo === 'country_of_origin' ? 1 : campo === 'usage_instructions' ? 3 : 5} placeholder=${EJEMPLO[campo] ?? undefined}
+        aria-describedby=${AYUDA[campo] ? 't-ayuda' : undefined} onInput=${(e) => { setV(e.target.value); setErr(null); }}>${v}</textarea>
+      ${AYUDA[campo] && html`<span id="t-ayuda" class="ayuda">${AYUDA[campo]}</span>`}</div>`}
+    ${campo === 'nutrition_exempt' && html`<p class="chico">${T.datos.exentaD}</p>
+      <div class="tarjeta lista" role="radiogroup" aria-label=${nombreCampo}>${['no', 'stimulant', 'spice'].map((k) => html`<${Opcion} key=${k}
+        nombre="exenta" valor=${k} elegido=${v === k} n=${T.datos.exentaOp[k][0]} d=${T.datos.exentaOp[k][1]} onElegir=${setV} />`)}</div>
+      ${v !== 'no' && html`<${Info}>${T.datos.exentaNota}<//>`}`}
     ${err && html`<p class="campo"><span class="error" role="alert">${err}</span></p>`}
     <${Btn} onClick=${guardar}>${T.comun.guardar}<//>`;
 }
+
+// Ejemplo dentro de la casilla y ayuda bajo ella (Origen: «Ej.: Argentina», 18-12-2026)
+const EJEMPLO = { country_of_origin: T.datos.origenEj, usage_instructions: T.datos.preparacionEj, ingredients: undefined };
+const AYUDA = { ingredients: 'Como en la bolsa. Los alérgenos de «Contiene» salen en negrita solos.', usage_instructions: T.datos.preparacionAyuda };
 
 /** Pone {…} en los alérgenos de «Contiene» que aparecen en el texto (para la negrita). */
 export function marcarAlergenos(texto, ids) {

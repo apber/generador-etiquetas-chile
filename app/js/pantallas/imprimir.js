@@ -6,7 +6,7 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, Detalle, ir, avisar, pl, fecha, hora, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarSeleccion, guardarProducto, anotarImpresion, agregarParaImprimir, quitarParaImprimir } from '../datos/almacen.js';
-import { listaProductos, componentes, faltaCompletar, conInternet } from '../productos-info.js';
+import { listaProductos, componentes, faltaCompletar, conInternet, fotosParaInternet } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
 import { planHojas, hojaPdf, hojaPagina, vistaPrevia, prepararLista, conPdf, indicePeso } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
@@ -18,6 +18,7 @@ import { sheetCss, sheetSections } from '../../../src/sheet/page.js';
 import { LABEL_FONTS } from '../../../src/render/label-pdf.js';
 import { MM } from '../../../src/template/geometry.js';
 import { GuiaTelefono } from './impresora.js';
+import { PedidosDev } from '../pedidos-dev.js';
 
 export const esTelefono = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
@@ -71,6 +72,22 @@ function useHojas(l) {
 }
 
 /**
+ * Pastilla del peso («100 g ▾»). En una mezcla con pasas (o con una receta para esta vez), «50 g | Pasas / rubias ▾»:
+ * con letra Normal, las pasas en dos líneas para que quepa en la fila de − y +; con letra Grande o Muy grande, la
+ * pastilla va sola en su línea y en una línea («50 g | Pasas rubias ▾»), salvo que no quepa (18-12-2026).
+ */
+function ChipPeso({ p, s }) {
+  const x = extra(p.id, s);
+  const abrir = () => ir(`/imprimir/peso/${p.id}`);
+  const nombreAria = T.imprimir.cambiarPeso(p.product_name, detalle(p.id, s));
+  if (!x) return html`<button type="button" class="chip" aria-label=${nombreAria} onClick=${abrir}><span>${gramos(s.peso)}</span><${Ico} n="abajo" /></button>`;
+  const [uno, ...resto] = x.split(' ');
+  return html`<button type="button" class="chip mix" aria-label=${nombreAria} onClick=${abrir}><span class="g">${gramos(s.peso)}</span>
+    <span class="sep" aria-hidden="true"></span><span class="var"><span>${uno.charAt(0).toUpperCase() + uno.slice(1)}</span>${resto.length > 0 && html` <span>${resto.join(' ')}</span>`}</span>
+    <${Ico} n="abajo" /></button>`;
+}
+
+/**
  * Fila de un producto en Imprimir: nombre y ⚠ «Revisar» si hace falta; abajo, el peso («100 g ▾», se toca para cambiarlo)
  * a la izquierda de − y + (16-12-2026). Sin datos no se puede imprimir, salvo una mezcla con una receta para esta vez.
  */
@@ -81,8 +98,7 @@ function filaImprimir(p, revisar) {
   const s = sel()[p.id] ?? porDefecto(p.id);
   const n = s.n ?? 0;
   return html`<div class=${`item${n ? ' si' : ''}`}><span class="n">${p.product_name}</span>${revisar}
-    <span class="abajo"><button type="button" class="chip" aria-label=${T.imprimir.cambiarPeso(p.product_name, detalle(p.id, s))}
-      onClick=${() => ir(`/imprimir/peso/${p.id}`)}><span>${detalle(p.id, s)}</span><${Ico} n="abajo" /></button>
+    <span class="abajo"><${ChipPeso} p=${p} s=${s} />
     <span class="cont" role="group" aria-label=${p.product_name}>
       <button type="button" aria-label=${T.imprimir.menos(p.product_name)} aria-disabled=${n ? undefined : 'true'} onClick=${() => n && poner(p.id, n - 1)}><${Ico} n="menos" /></button>
       <output class=${n ? 'si' : ''} aria-live="polite" aria-label=${T.imprimir.cuantas(n, p.product_name)}>${n}</output>
@@ -111,6 +127,7 @@ export function Elegir() {
   return html`<${Pantalla} sec="imprimir" raiz titulo=${T.imprimir.titulo}
     fijo=${hay && html`<${Btn} deshabilitado=${!t} alDeshabilitado=${() => avisar(T.imprimir.eligeUna)} onClick=${() => ir('/imprimir/revisar')}>
       <span>${T.imprimir.revisarImprimir}</span><small>${resumen}</small><//>`}>
+    <${PedidosDev} />
     ${!tel && estado.paraImprimir.length > 0 && html`<section class="grupo"><h2>${T.imprimir.paraImprimir(estado.paraImprimir.length)}</h2>
       <div class="tarjeta lista">${estado.paraImprimir.map((tr, i) => html`<${Fila} key=${tr.id} primera=${i === 0} n=${T.imprimir.mandada}
         d=${T.imprimir.mandadaD(`${fecha(tr.fecha)} a las ${hora(tr.fecha)}`, pl(tr.etiquetas, 'etiqueta', 'etiquetas'), `${pl(tr.hojas, 'hoja', 'hojas')} carta`)}
@@ -119,7 +136,7 @@ export function Elegir() {
       <span class="t">${T.imprimir.repetir}</span><span class="d">${T.imprimir.repetirD(fecha(ultima.fecha), ultima.items.map((x) => `${x.n} ${x.nombre}`).join(', ').replace(/, ([^,]*)$/, ' y $1'))}</span></span></button>`}
     ${hay && (t ? html`<div class="elegidas"><p class="chico" role="status">${T.imprimir.elegidas(t)}</p>
         <${Btn} tipo="texto" onClick=${quitarTodas}>${T.imprimir.quitarTodas}<//></div>` : html`<p class="chico">${T.imprimir.elige}</p>`)}
-    <${ListaProductos} seccion="imprimir" fila=${filaImprimir} filaComponente=${(p) => filaImprimir(p, null)}
+    <${ListaProductos} seccion="imprimir" conFiltros fila=${filaImprimir} filaComponente=${(p) => filaImprimir(p, null)}
       vacio=${html`<div class="tarjeta"><p>${T.imprimir.sinProductos}</p><${Btn} tipo="secundario" onClick=${() => ir('/productos')}>${T.imprimir.irProductos}<//></div>`} />
   <//>`;
 }
@@ -154,7 +171,7 @@ export function Peso({ id, desde }) {
     if (p.status === 'pending') delete q[id];   // sin receta guardada no se puede imprimir
     await guardarSeleccion(q);
   };
-  const volver = () => ir(desde === 'revisar' ? '/imprimir/revisar' : '/imprimir');
+  const volver = () => ir(desde === 'revisar' ? '/imprimir/revisar' : '/imprimir', { comoEstaba: true });
   const libre = nextFreeBarcode(estado.company ?? {}, estado.products);
   const viejo = p.presentations?.find((x) => x.barcode)?.net_weight_g;
 
@@ -266,7 +283,7 @@ function FaltaCompletar({ it, abierta, onAbrir }) {
         <h2>${`${nombreLinea(campo)}: ${p.product_name}`}</h2>
         ${valor != null && html`<p>${T.revisar.leido(valorLinea(p, campo))}</p>
           <${Btn} onClick=${() => confirmarCampo(id, campo, valorLinea(p, campo))}>${T.revisar.confirmarLeido}<//>`}
-        ${campo !== 'contains' && valor == null && html`<${Btn} tipo="secundario" onClick=${() => proveedorNoDice(id, campo)}>${T.revisar.noDice}<//>`}
+        ${campo !== 'contains' && valor == null && html`<${Btn} tipo="secundario" ico="nodice" onClick=${() => proveedorNoDice(id, campo)}>${T.revisar.noDice}<//>`}
         <${EditorCampo} id=${id} campo=${campo} /></div>`}</div>`;
   });
 }
@@ -327,7 +344,12 @@ export function Revisar() {
     cab=${html`<${Cab} volver="/imprimir" etiquetaVolver="Volver a elegir los productos" donde=${T.imprimir.titulo} />`}>
     <${AvisoRespaldo} prep=${prep} />
     ${l.map((it) => html`<${FaltaCompletar} key=${`f-${it.id}`} it=${it} abierta=${abierta} onAbrir=${setAbierta} />`)}
-    ${l.filter(conInternet).map((it) => html`<${Nota} key=${`i-${it.id}`}>${T.revisar.internet(nombre(it.id))}<//>`)}
+    ${l.filter(conInternet).map((it) => {
+      // Aviso de datos de internet con «Sacar fotos de la bolsa» (18-12-2026); al terminar, «Ir a imprimir» vuelve aquí
+      const f = fotosParaInternet(it);
+      return html`<${Nota} key=${`i-${it.id}`} accion=${f && T.ficha.sacarFotos} ico="camara"
+        onAccion=${() => ir(`/productos/${f}/fotos/nuevas`)}>${T.revisar.internet(nombre(it.id))}<//>`;
+    })}
     ${!l.length ? html`<p class="chico">${T.revisar.nada}</p>` : html`<ul class="tarjeta lista">${l.map((it, i) => html`<li key=${it.id}>
       <${Fila} primera=${i === 0} n=${nombre(it.id)} d=${T.revisar.linea(pl(it.n, 'etiqueta', 'etiquetas'), gramos(it.peso), extra(it.id, it))}
         onClick=${() => ir(`/imprimir/peso/${it.id}/revisar`)} /></li>`)}</ul>`}

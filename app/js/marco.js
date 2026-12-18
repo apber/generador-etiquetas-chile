@@ -25,7 +25,8 @@ export function logoUrl() {
  */
 export function Pantalla({ sec, raiz, titulo, cab, fijo, centro, children }) {
   const logo = logoUrl();
-  return html`<div class=${`app${raiz ? ' raiz' : ''}`} style=${`--ts:${estado.ajustes.ts ?? 1}`}>
+  const ts = estado.ajustes.ts ?? 1;
+  return html`<div class=${`app${raiz ? ' raiz' : ''}`} style=${`--ts:${ts}`} data-letra=${ts > 1 ? 'grande' : 'normal'}>
     <nav class="lado" aria-label=${T.secciones.nombreNav}><div class="lado-in">
       ${logo && html`<img class="logo-lado" alt=${T.app.logo} src=${logo} />`}<${Nav} sec=${sec} lado=${true} /></div></nav>
     <div class="zona">

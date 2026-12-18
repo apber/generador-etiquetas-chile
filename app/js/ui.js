@@ -7,9 +7,14 @@ export { html };
 /** Ícono del sprite (index.html). */
 export const Ico = ({ n }) => html`<svg class="i" aria-hidden="true"><use href=${`#i-${n}`}></use></svg>`;
 
-/** Lleva a una dirección de la app (#/…). */
-export function ir(ruta, { reemplazar = false } = {}) {
+/**
+ * Lleva a una dirección de la app (#/…). comoEstaba: volver a esa pantalla en la posición en que se dejó (desplazamiento;
+ * lo demás lo guarda cada pantalla), como al cerrar una pantalla de encima (18-12-2026).
+ */
+export const navegacion = { comoEstaba: null };
+export function ir(ruta, { reemplazar = false, comoEstaba = false } = {}) {
   const h = `#${ruta}`;
+  navegacion.comoEstaba = comoEstaba ? ruta : null;
   if (reemplazar) location.replace(h); else location.hash = h;
 }
 
@@ -17,7 +22,7 @@ export function ir(ruta, { reemplazar = false } = {}) {
 export function Cab({ volver, etiquetaVolver, donde }) {
   return html`<header class="cab">
     ${volver != null && html`<button class="btn-cab" type="button" aria-label=${etiquetaVolver ?? T.comun.volver}
-      onClick=${() => (typeof volver === 'function' ? volver() : ir(volver))}><${Ico} n="atras" />${T.comun.volver}</button>`}
+      onClick=${() => (typeof volver === 'function' ? volver() : ir(volver, { comoEstaba: true }))}><${Ico} n="atras" />${T.comun.volver}</button>`}
     ${donde && html`<span class="donde">${donde}</span>`}
   </header>`;
 }
@@ -38,9 +43,9 @@ export function Fila({ n, d, marca, onClick, primera }) {
 export const MarcaRevisar = () => html`<span class="et du"><${Ico} n="excl" />${T.productos.porRevisar}</span>`;
 
 /** Aviso naranja con una acción. */
-export function Nota({ children, accion, onAccion }) {
+export function Nota({ children, accion, onAccion, ico }) {
   return html`<div class="nota"><${Ico} n="alerta" /><span class="tx">${children}</span>
-    ${accion && html`<button class="pastilla" type="button" onClick=${onAccion}>${accion}</button>`}</div>`;
+    ${accion && html`<button class="pastilla" type="button" onClick=${onAccion}>${ico && html`<${Ico} n=${ico} />`}${accion}</button>`}</div>`;
 }
 
 /** Detalle técnico plegado bajo un aviso (para quien ayuda a resolverlo). */

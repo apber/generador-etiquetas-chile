@@ -137,6 +137,12 @@ test('layout in the browser: every demo label gets a length, nothing passes the 
     const { result } = await r.render({ ...d, ingredients: null, origin: { ...d.origin, text: null } }, store.company);
     assert.ok(result.signature && result.lengthMm > 30);
     assert.ok(result.check <= 0.01);
+    // Without a table (an infusion, 18-12-2026): the panel takes the width, nothing passes the cut, preparation titled
+    const sinTabla = { ...d, nutrition: null, tableExemption: { kind: 'stimulant', applies: true, voluntary: false }, usageInstructions: '1 cucharadita en 1 taza de agua hirviendo' };
+    const t = await r.render(sinTabla, store.company);
+    assert.ok(t.result.check <= 0.01 && t.result.lengthMm >= 35, `${t.result.lengthMm} mm`);
+    assert.doesNotMatch(t.html, /INFORMACIÓN NUTRICIONAL/);
+    assert.match(t.html, /<b>PREPARACIÓN:<\/b> 1 cucharadita en 1 taza de agua hirviendo\./);
   } finally { await r.close(); }
 });
 

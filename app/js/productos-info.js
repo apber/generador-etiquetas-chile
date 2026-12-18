@@ -92,6 +92,17 @@ export function conInternet(it) {
   return p?.type === 'mix' ? usados(p, it).some((c) => c.table === 'reference' || esDeInternet(estado.products.get(c.id))) : esDeInternet(p);
 }
 
+/**
+ * Producto al que conviene sacarle fotos de la bolsa para dejar los datos de internet de un pedido (18-12-2026): el
+ * mismo producto o, en una mezcla, el primer ingrediente con datos de internet. null si la tabla de internet se eligió
+ * a propósito en la receta (el ingrediente ya tiene la del proveedor).
+ */
+export function fotosParaInternet(it) {
+  const p = estado.products.get(it.id);
+  if (p?.type !== 'mix') return esDeInternet(p) ? it.id : null;
+  return usados(p, it).find((c) => esDeInternet(estado.products.get(c.id)))?.id ?? null;
+}
+
 /** Grupo de un producto para el resumen y los filtros: 'sin' datos, 'int'ernet, por 'conf'irmar u 'ok'. */
 export function grupoDe(p) {
   if (p.status === 'pending') return 'sin';

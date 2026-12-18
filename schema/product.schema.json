@@ -61,7 +61,11 @@
     "label_parts": {
       "description": "Parts of the label the user chose to leave out (only those the rules do not require). Default: all included.",
       "type": "object", "additionalProperties": false,
-      "properties": { "highlight": { "type": "boolean" }, "follow_us": { "type": "boolean" } }
+      "properties": { "highlight": { "type": "boolean" }, "follow_us": { "type": "boolean" }, "table": { "type": "boolean", "description": "Voluntary table of an exempt product (nutrition_exempt): false = left out." } }
+    },
+    "nutrition_exempt": {
+      "description": "Exempt from the nutrition table (RSA art. 115 b ii): 'stimulant' = tea, herbs or flowers for infusion with no other ingredients; 'spice' = spices alone or mixed with no other ingredients. With other ingredients the table is mandatory (alert exempt_other_ingredients). A voluntary table is printed only with the supplier's data (source level 1 or 2). Since 18-12-2026.",
+      "enum": ["stimulant", "spice"]
     },
     "last_print": {
       "description": "Net weight and mix variant of the last print (the app offers them next time).",
@@ -89,6 +93,10 @@
           "nutrition": { "required": ["serving", "per_100g"] }
         }
       }
+    },
+    {
+      "if": { "properties": { "type": { "const": "simple" }, "status": { "enum": ["active", "inactive"] } }, "not": { "required": ["nutrition_exempt"] } },
+      "then": { "properties": { "nutrition": { "properties": { "serving": { "type": "object" } } } } }
     },
     {
       "if": { "properties": { "type": { "const": "mix" }, "status": { "enum": ["active", "inactive"] } } },
@@ -243,7 +251,8 @@
       "additionalProperties": false,
       "properties": {
         "serving": {
-          "type": "object",
+          "description": "null only in a product exempt from the table (nutrition_exempt) without a voluntary table.",
+          "type": ["object", "null"],
           "required": ["g", "household_measure"],
           "additionalProperties": false,
           "properties": {

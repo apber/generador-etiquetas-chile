@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { evaluateSeals } from '../src/seals.js';
 import { catalogIndex, allergenNames, cleanMayContain, mixAllergens } from '../src/allergens.js';
 import { splitTopLevel, componentAsIngredient, segments, formatProblems, startsWithAllergen } from '../src/ingredients.js';
-import { checkClaims } from '../src/claims.js';
+import { checkClaims, chocolateWithoutCocoaButter, notOnlyPlants } from '../src/claims.js';
 import { nextFreeBarcode } from '../src/barcodes.js';
 import { loadCatalog } from '../src/node/load-folder.js';
 
@@ -100,9 +100,33 @@ test('text checks: health words with seals, false or misleading claims', () => {
   assert.deepEqual(run('BAJO EN SODIO', ['sodium'], ['sodium']), ['claim_same_nutrient']);
   assert.deepEqual(run('SIN AZÚCAR', ['sugars', 'energy'], ['sugar']), ['claim_no_sugar_added', 'claim_same_nutrient']);
   assert.deepEqual(run('SIN AZÚCAR', [], [], 0.66), ['claim_no_sugar_natural']); // banana chips: natural sugar
-  assert.deepEqual(run('SIN AZÚCAR AÑADIDA', [], [], 0.66), []);
+  // 18-12-2026: the app never writes «sin azúcar añadida» and warns wherever it appears
+  assert.deepEqual(run('SIN AZÚCAR AÑADIDA', [], [], 0.66), ['claim_no_added_sugar_phrase']);
   assert.deepEqual(run('Sin azúcar añadida', [], ['sugar']), ['claim_no_added_sugar_false']);
   assert.deepEqual(run('TOSTADO, NO FRITO', ['energy'], ['fat']), []);
+});
+
+test('text checks (18-12-2026): health uses and doses, with or without seals', () => {
+  const run = (text) => checkClaims([{ where: 'usage_instructions', text }], { dueSeals: [], added: new Set() });
+  for (const t of ['Infusión diurética', 'Depurativa natural', 'Ayuda a adelgazar', 'Alivia el dolor de estómago', 'Beber 3 tazas al día', 'Uso medicinal']) {
+    assert.deepEqual(run(t).map((c) => c.check), ['claim_health_use'], t);
+  }
+  assert.equal(run('Beber 3 tazas al día')[0].word, 'tazas al día');
+  assert.equal(run('Infusión DIURÉTICA')[0].word, 'DIURÉTICA');
+  for (const t of ['1 cucharadita en 1 taza de agua hirviendo. Reposar 5 minutos.', 'Curry suave', 'Ciruelas curadas al sol']) {
+    assert.deepEqual(run(t), [], t);
+  }
+});
+
+test('chocolate without cocoa butter and ingredients that are not only plants (18-12-2026)', () => {
+  assert.equal(chocolateWithoutCocoaButter(['MANÍ CON CHOCOLATE BITTER'], 'cobertura (azúcar, grasa vegetal, cacao en polvo)'), true);
+  assert.equal(chocolateWithoutCocoaButter(['MANÍ CON CHOCOLATE BITTER'], 'cobertura (azúcar, manteca de cacao, pasta de cacao)'), false);
+  assert.equal(chocolateWithoutCocoaButter(['GALLETAS SABOR A CHOCOLATE'], 'harina, azúcar, cacao'), false);
+  assert.equal(chocolateWithoutCocoaButter(['MANÍ TOSTADO'], 'maní'), false);
+  assert.deepEqual(notOnlyPlants('té verde, hojas de menta, aroma natural de frutilla'), ['aroma']);
+  assert.deepEqual(notOnlyPlants('té negro, trozos de manzana, azúcar'), ['azucar']);
+  assert.deepEqual(notOnlyPlants('cola de caballo (Equisetum arvense)'), []);
+  assert.deepEqual(notOnlyPlants('flor de jamaica, hibisco, cáscara de naranja'), []);
 });
 
 test('next free barcode skips used and third-party codes', () => {

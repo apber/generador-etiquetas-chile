@@ -3,6 +3,7 @@
 //   /api/gemini/models/<modelo>:generateContent  lectura de fotos con la clave de Gemini guardada como secreto
 //   /api/referencia                             datos de internet de un alimento (USDA, comparado con Open Food Facts)
 //   /api/etiqueta                               PDF de una etiqueta (Browser Rendering: el mismo código y letras que en Node)
+//   /api/pedidos/anotar · /lista · /resolver    pedidos «Pedir que lo completen» en Cloudflare KV (la app dev los muestra)
 // Configuración (variables y secretos del Worker, nunca en el repositorio):
 //   MS_CLIENT_ID     identificador de la app registrada en Microsoft
 //   CUENTAS          correos o identificadores de las cuentas permitidas, separados por coma
@@ -10,12 +11,14 @@
 //   GEMINI_API_KEY   (secreto) clave de Gemini de este entorno
 //   USDA_API_KEY     (secreto, opcional) clave de USDA FoodData Central (gratis, https://fdc.nal.usda.gov/api-key-signup)
 //   BROWSER          (enlace) Browser Rendering
+//   PEDIDOS          (enlace, opcional) espacio de Cloudflare KV compartido por las dos copias (worker/wrangler.toml)
 import puppeteer from '@cloudflare/puppeteer';
 import { renderLabelPdf } from '../src/render/label-pdf.js';
 import { labelFontsCssFrom } from '../src/render/fonts-css.js';
 import { DEFAULT_MODEL, FALLBACK_MODEL } from '../src/reading/gemini.js';
 import { prepararEtiqueta, devolverEtiqueta, porQueSinNavegador, PedidoMalo } from './etiqueta.js';
 import { buscarReferencia } from './referencia.js';
+import { anotarPedido, listarPedidos, resolverPedido, PedidoMalo as PedidoMaloKv } from './pedidos.js';
 import montserrat from '../app/fonts/montserrat.woff2';
 import robotoCondensed from '../app/fonts/roboto-condensed.woff2';
 import arimo from '../app/fonts/arimo.woff2';
@@ -147,6 +150,14 @@ export default {
       if (ruta.startsWith('/api/gemini/')) return await gemini(req, env, h, ruta.slice('/api/gemini/'.length));
       if (ruta === '/api/referencia') return json(await buscarReferencia(await req.json().catch(() => ({})), { clave: env.USDA_API_KEY, fetchImpl: (...a) => fetch(...a) }), 200, h);
       if (ruta === '/api/etiqueta') return await etiqueta(req, env, h);
+      if (ruta.startsWith('/api/pedidos/')) {
+        const b = await req.json().catch(() => ({}));
+        try {
+          if (ruta === '/api/pedidos/anotar') return json(await anotarPedido(env.PEDIDOS, b), 200, h);
+          if (ruta === '/api/pedidos/lista') return json(await listarPedidos(env.PEDIDOS), 200, h);
+          if (ruta === '/api/pedidos/resolver') return json(await resolverPedido(env.PEDIDOS, b), 200, h);
+        } catch (e) { if (e instanceof PedidoMaloKv) return json({ error: e.message }, 400, h); throw e; }
+      }
       return json({ error: 'No existe' }, 404, h);
     } catch (e) {
       console.error(`Error en ${ruta}:`, e?.stack ?? String(e));   // queda en los registros de Cloudflare (Observability)

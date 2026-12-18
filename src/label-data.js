@@ -7,7 +7,7 @@ import { NUTRIENT_KEYS, valuesOf, mixValues, nutritionTable, declaredValues, che
 import { evaluateSeals, LIMITS_SOLID } from './seals.js';
 import { catalogIndex, cleanMayContain, allergenNames, mixAllergens } from './allergens.js';
 import { componentAsIngredient, formatProblems, segments, startsWithAllergen, wordCount, plainText } from './ingredients.js';
-import { checkClaims } from './claims.js';
+import { checkClaims, chocolateWithoutCocoaButter, notOnlyPlants } from './claims.js';
 import { isValidEan13 } from './ean13.js';
 import { ALERT_TEXTS, LABEL_TEXT, SEAL_NAMES } from './i18n/es.js';
 import { withReferenceTable } from './reference/record.js';
@@ -58,6 +58,11 @@ const ALERT_META = {
   claim_no_added_sugar_false: ['regulatory', 'review'],
   claim_no_salt_false: ['regulatory', 'review'],
   claim_same_nutrient: ['regulatory', 'review'],
+  claim_no_added_sugar_phrase: ['regulatory', 'review'],
+  claim_health_use: ['regulatory', 'review'],
+  chocolate_no_cocoa_butter: ['regulatory', 'ask'],
+  exempt_other_ingredients: ['regulatory', 'review'],
+  missing_preparation: ['missing', 'ask'],
   seal_removed: ['regulatory', 'none'],
   over_limit_not_added: ['info', 'none'],
   fiber_omitted: ['info', 'none'],
@@ -144,6 +149,28 @@ function allergenTexts(containsIds, mayIds, index) {
     contains: { ids: containsIds, names: containsNames, text: containsNames.length ? containsNames.join(', ') : null },
     mayContain: { ids: mayIds, names: mayNames, text: mayNames.length ? mayNames.join(', ') : null },
   };
+}
+
+/** Exempt kinds (product.nutrition_exempt): 'stimulant' = tea, herbs or flowers for infusion; 'spice'. */
+export const TABLE_EXEMPT_KINDS = ['stimulant', 'spice'];
+const MANDATORY_ROWS = ['energy_kcal', 'protein_g', 'total_fat_g', 'available_carbohydrates_g', 'total_sugars_g', 'sodium_mg'];
+
+/**
+ * Exemption from the nutrition table (RSA art. 115 b ii; 18-12-2026, decisiones-3 (67) 1 A + C): an infusion or a
+ * spice with no other ingredients goes without a table; with other ingredients (strict reading) it needs one. A
+ * voluntary table is printed only with reliable data (the supplier's or an earlier label: source level 1 or 2) and
+ * unless the user left it out (label_parts.table = false).
+ * Returns null (not exempt) or { kind, applies, otherIngredients, voluntary }.
+ */
+export function tableExemption(product, ingredients = product.composition?.ingredients ?? null) {
+  const kind = product.type === 'simple' ? product.nutrition_exempt : null;
+  if (!TABLE_EXEMPT_KINDS.includes(kind)) return null;
+  const otherIngredients = notOnlyPlants(ingredients);
+  const sources = new Map((product.sources ?? []).map((x) => [x.id, x]));
+  const reliable = (src) => (src == null ? true : (sources.get(src)?.level ?? 9) <= 2);
+  const n = product.nutrition ?? {};
+  const hasTable = Boolean(n.serving) && MANDATORY_ROWS.every((k) => n.per_100g?.[k] && reliable(n.per_100g[k].source)) && reliable(n.serving?.source);
+  return { kind, applies: otherIngredients.length === 0, otherIngredients, voluntary: hasTable && product.label_parts?.table !== false };
 }
 
 /**
@@ -274,12 +301,19 @@ export function buildLabelData(store, request, options = {}) {
     }
   }
 
+  // --- Exemption from the table (infusions and spices; 18-12-2026) ------------------
+  const exemption = product.type === 'simple' ? tableExemption(product, ingredientsText) : null;
+  if (exemption && !exemption.applies) add('exempt_other_ingredients', null, { words: exemption.otherIngredients }, ['composition.ingredients']);
+  // An infusion must say how to prepare it (RSA art. 107 l: modo de empleo, incluida la reconstitución)
+  if (exemption?.kind === 'stimulant' && !product.composition?.usage_instructions) add('missing_preparation', null, {}, ['composition.usage_instructions']);
+  const noTable = Boolean(exemption?.applies && !exemption.voluntary);
+
   // --- Nutrition table and servings --------------------------------------------
   const serving = product.nutrition?.serving;
-  if (!serving) add('missing_serving', null, {}, ['nutrition.serving']);
+  if (!serving && !noTable) add('missing_serving', null, {}, ['nutrition.serving']);
   const servingG = serving?.g ?? 100;
   const table = nutritionTable(raw, servingG, opts.decimals);
-  for (const key of table.missing) {
+  for (const key of noTable ? [] : table.missing) {
     const mandatoryBecauseFat = !['energy_kcal', 'protein_g', 'total_fat_g', 'available_carbohydrates_g', 'total_sugars_g', 'sodium_mg'].includes(key);
     const lacking = missingIn.get(key);
     const params = { key, mandatoryBecauseFat };
@@ -297,7 +331,8 @@ export function buildLabelData(store, request, options = {}) {
 
   // --- Seals and slogan --------------------------------------------------------
   const declared = declaredValues(raw, opts.decimals);
-  const sealEval = evaluateSeals(raw, declared, added, opts.limits);
+  // Without a table there are no values to judge the seals by; an exempt product has nothing added (art. 120 bis A)
+  const sealEval = noTable ? [] : evaluateSeals(raw, declared, added, opts.limits);
   const due = sealEval.filter((s) => s.due).map((s) => s.id);
   const removed = [];
   for (const s of sealEval) {
@@ -326,10 +361,18 @@ export function buildLabelData(store, request, options = {}) {
     ...(product.description ?? []).map((t) => ({ where: 'description', text: t })),
     ...(product.highlight ?? []).map((t) => ({ where: 'highlight', text: t })),
     { where: 'extra_text', text: product.composition?.extra_text },
+    { where: 'usage_instructions', text: product.composition?.usage_instructions },
   ];
   const sugarsPerServing = raw.total_sugars_g === undefined ? undefined : (raw.total_sugars_g * servingG) / 100;
   for (const c of checkClaims(texts, { dueSeals: due, added: new Set(added.map((a) => a.nutrient)), sugarsPerServing })) {
-    add(c.check, [c.where, c.seal].filter(Boolean).join(':'), { text: c.text, seal: c.seal }, [c.where]);
+    add(c.check, [c.where, c.seal].filter(Boolean).join(':'), { text: c.text, seal: c.seal, word: c.word }, [c.where]);
+  }
+  // A coating called chocolate without cocoa butter, in the supplier's ingredients (after the photos of the bag)
+  if (product.type === 'simple') {
+    const comp = product.composition ?? {};
+    const src = (product.sources ?? []).find((x) => x.id === (comp.field_sources?.ingredients ?? comp.source));
+    const named = [product.product_name, ...(product.description ?? [])];
+    if (src?.level === 1 && chocolateWithoutCocoaButter(named, ingredientsText)) add('chocolate_no_cocoa_butter', null, {}, ['composition.ingredients']);
   }
 
   // --- Packer and origin -----------------------------------------------------------
@@ -359,7 +402,7 @@ export function buildLabelData(store, request, options = {}) {
       netWeight: { g: netWeightG, text: `${formatPlain(netWeightG)} g` },
     },
     seals: { due, printed, removed, evaluation: sealEval },
-    nutrition: {
+    nutrition: noTable ? null : {
       serving: serving ? { g: servingG, householdMeasure: serving.household_measure, text: LABEL_TEXT.serving(serving.household_measure, formatPlain(servingG)) } : null,
       servingsPerPackage: servings ? { ...servings, label: LABEL_TEXT.servingsPerPackage(servings.text), basedOnG: Number(contentG.toPrecision(6)) } : null,
       note: inShell ? LABEL_TEXT.edibleNote : null,
@@ -379,6 +422,8 @@ export function buildLabelData(store, request, options = {}) {
     storage,
     usageInstructions: product.composition?.usage_instructions ?? null,
     extraText: product.composition?.extra_text ?? null,
+    // Only for exempt products (the other labels keep exactly the same data, so their key does not change)
+    ...(exemption ? { tableExemption: { kind: exemption.kind, applies: exemption.applies, voluntary: exemption.voluntary } } : {}),
     packer: packerLine,
     origin,
     healthPermit: company.health_permit.text,

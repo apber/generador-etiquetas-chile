@@ -205,12 +205,24 @@ export async function pedirDatos(p, motivo) {
   await escribir(`pedidos/${p.id}.json`, pedido);
   estado.pedidos.set(p.id, pedido);
   avisarCambio();
+  avisarAlServidor('anotar', pedido);
 }
 export async function quitarPedido(id) {
   if (!estado.pedidos.has(id)) return;
+  const pedido = estado.pedidos.get(id);
   await borrarArchivo(`pedidos/${id}.json`);
   estado.pedidos.delete(id);
   avisarCambio();
+  avisarAlServidor('resolver', pedido);
+}
+/**
+ * El pedido también queda en el servidor (Cloudflare KV), para que la app dev lo muestre a quien ayuda con los datos
+ * (18-12-2026). Sin internet o sin ese espacio en el servidor no pasa nada: el pedido sigue en la carpeta de datos.
+ */
+function avisarAlServidor(accion, pedido) {
+  Promise.all([import('../api.js'), import('../config.js')])
+    .then(([{ api }, { ENTORNO }]) => api.pedido(accion, { ...pedido, entorno: ENTORNO.id, empresa: estado.company?.brand ?? '' }))
+    .catch(() => null);
 }
 export async function agregarParaImprimir(trabajo) {
   await escribir(`para-imprimir/${trabajo.id}.json`, trabajo);

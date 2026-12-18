@@ -57,15 +57,16 @@ function Editor({ receta, botones }) {
       const p = estado.products.get(f.product);
       const elegible = p && !esDeInternet(p) && (p.nutrition_reference || conTabla[f.product]);
       const mal = error?.id === f.product;
+      // Una fila (18-12-2026, opción A): «Almendras · 35 %» y la ✕; abajo los gramos (la «g» dentro del cuadro) y, en la
+      // misma línea si cabe, la tabla del proveedor o de internet (con letra grande baja a la línea siguiente)
       return html`<li class="rec-fila" key=${f.product}>
-        <label class="n" for=${`g-${f.product}`}>${nombre(f.product)}</label>
+        <span class="n"><label for=${`g-${f.product}`}>${nombre(f.product)}</label><span class="rec-pct"> · <output>${num(Math.round(pct[i] * 10) / 10)} %</output></span></span>
         <button type="button" class="cerrar" aria-label=${T.receta.quitar(nombre(f.product))} onClick=${() => { setFilas(filas.filter((x) => x !== f)); setError(null); }}><${Ico} n="cerrar" /></button>
-        <span class="rec-g"><input id=${`g-${f.product}`} inputmode="decimal" autocomplete="off" value=${f.g} aria-label=${T.receta.gramos(nombre(f.product))}
-          aria-invalid=${mal ? 'true' : undefined} onInput=${(e) => cambiar(f.product, { g: e.target.value })} /><span>g</span></span>
-        <output class="rec-pct">${num(Math.round(pct[i] * 10) / 10)} %</output>
+        <span class="rec-abajo"><label class=${`rec-g${mal ? ' mal' : ''}`}><input id=${`g-${f.product}`} inputmode="decimal" autocomplete="off" value=${f.g} aria-label=${T.receta.gramos(nombre(f.product))}
+          aria-invalid=${mal ? 'true' : undefined} onInput=${(e) => cambiar(f.product, { g: e.target.value })} /><span aria-hidden="true">g</span></label>
         ${elegible ? html`<select class="rec-tabla" aria-label=${T.receta.tabla(nombre(f.product))} value=${f.table === 'reference' ? 'reference' : 'record'} onChange=${(e) => cambiar(f.product, { table: e.target.value })}>
           <option value="record">${T.receta.delProveedor}</option><option value="reference">${T.receta.deInternet}</option></select>`
-        : esDeInternet(p) && html`<span class="rec-nota chico">${T.receta.tablaInternet}</span>`}
+        : esDeInternet(p) && html`<span class="rec-nota chico">${T.receta.tablaInternet}</span>`}</span>
       </li>`;
     })}</ul>`}
     <div class="campo"><label for="rec-agregar">${T.receta.agregar}</label>
@@ -101,7 +102,7 @@ export function UnaVez({ id, desde }) {
   const p = estado.products.get(id);
   if (p?.type !== 'mix') return html`<${NoEsta} />`;
   const s = estado.seleccion[id] ?? { ...porDefecto(id), n: 0 };
-  const volver = () => ir(desde === 'revisar' ? '/imprimir/revisar' : '/imprimir');
+  const volver = () => ir(desde === 'revisar' ? '/imprimir/revisar' : '/imprimir', { comoEstaba: true });
   const poner = async (receta) => {
     const { receta: _, ...resto } = s;
     await guardarSeleccion({ ...estado.seleccion, [id]: { ...resto, n: Math.max(1, s.n), ...(receta ? { receta, variante: {} } : {}) } });

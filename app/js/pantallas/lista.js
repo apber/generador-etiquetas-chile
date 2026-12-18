@@ -10,8 +10,9 @@ import { filtrarPorNombre } from '../buscar.js';
 import { textoAviso } from '../avisos.js';
 import { nombreLinea } from './datos.js';
 
-// La búsqueda y el filtro de cada sección se conservan al ir a un producto y volver (no se guardan)
-const memoria = { imprimir: { q: '', filtro: null }, productos: { q: '', filtro: null } };
+// La búsqueda, el filtro y la tarjeta «Revisar» abierta de cada sección se conservan al ir a un producto y volver
+// (no se guardan): «Ir a imprimir» vuelve a Imprimir tal como estaba (18-12-2026)
+const memoria = { imprimir: { q: '', filtro: null, abierta: null }, productos: { q: '', filtro: null, abierta: null } };
 
 /** Texto y acción de cada cosa por revisar (productos-info.js → porRevisarDe). */
 function textoRevisar(it) {
@@ -76,21 +77,24 @@ function OpcionesFiltro({ n, filtro, onElegir }) {
 /**
  * La lista. seccion: 'imprimir' | 'productos'. fila(p, revisar): contenido de la fila de un producto (revisar = el
  * botón ⚠ «Revisar» o null). filaComponente(p): fila de los que no se venden solos. vacio: lo que se ve sin productos.
+ * conResumen: el cuadro con lo que hay por revisar (Productos). conFiltros: «Filtros ✕» junto al buscador (Productos y,
+ * desde el 18-12-2026, Imprimir).
  */
-export function ListaProductos({ seccion, fila, filaComponente, conResumen = false, vacio = null }) {
+export function ListaProductos({ seccion, fila, filaComponente, conResumen = false, conFiltros = conResumen, vacio = null }) {
   const m = memoria[seccion];
   const [q, setQ] = useState(m.q);
   const [filtro, setFiltro] = useState(m.filtro);
   const [abrirFiltros, setAbrirFiltros] = useState(false);
-  const [abierta, setAbierta] = useState(null);
+  const [abierta, setAbiertaEstado] = useState(m.abierta);
+  const setAbierta = (v) => { m.abierta = v; setAbiertaEstado(v); };
   const campo = useRef(null);
   const cambiarQ = (v) => { m.q = v; setQ(v); };
   const cambiarFiltro = (v) => { m.filtro = v; setFiltro(v); setAbrirFiltros(false); };
   const todos = listaProductos();
   const comp = componentes();
   if (!todos.length && !comp.length) return vacio;
-  const n = conResumen ? resumenRevisar() : null;
-  const f = conResumen ? filtro : null;
+  const n = conFiltros ? resumenRevisar() : null;
+  const f = conFiltros ? filtro : null;
   const lista = filtrarPorNombre(f ? todos.filter((p) => grupoDe(p) === f) : todos, q);
   const comps = f ? [] : filtrarPorNombre(comp, q);
   const fil = (p, i, comoComponente) => {
@@ -106,9 +110,9 @@ export function ListaProductos({ seccion, fila, filaComponente, conResumen = fal
   return html`
     ${conResumen && html`<${Resumen} n=${n} />`}
     <div class="busca-fila"><${Buscador} id=${`buscar-${seccion}`} valor=${q} onCambio=${cambiarQ} campo=${campo} />
-      ${conResumen && html`<${BotonFiltros} filtro=${f} abierto=${abrirFiltros} onAbrir=${() => setAbrirFiltros(!abrirFiltros)} onQuitar=${() => cambiarFiltro(null)} />`}</div>
-    ${conResumen && abrirFiltros && html`<${OpcionesFiltro} n=${n} filtro=${f} onElegir=${(g) => cambiarFiltro(g === f ? null : g)} />`}
-    ${conResumen && html`<p class=${f ? '' : 'solo-lector'} role="status">${f ? T.lista.filtroActivo(T.lista.filtro[f], n[f]) : ''}</p>`}
+      ${conFiltros && html`<${BotonFiltros} filtro=${f} abierto=${abrirFiltros} onAbrir=${() => setAbrirFiltros(!abrirFiltros)} onQuitar=${() => cambiarFiltro(null)} />`}</div>
+    ${conFiltros && abrirFiltros && html`<${OpcionesFiltro} n=${n} filtro=${f} onElegir=${(g) => cambiarFiltro(g === f ? null : g)} />`}
+    ${conFiltros && html`<p class=${f ? '' : 'solo-lector'} role="status">${f ? T.lista.filtroActivo(T.lista.filtro[f], n[f]) : ''}</p>`}
     ${lista.length ? html`<ul class="tarjeta lista">${lista.map((p, i) => fil(p, i, false))}</ul>`
     : q && !comps.length ? html`<div class="tarjeta" role="status"><p>${f ? T.lista.sinResultadosFiltro(q.trim(), T.lista.filtro[f]) : T.lista.sinResultados(q.trim())}</p>
         <${Btn} tipo="secundario" onClick=${borrar}>${T.lista.borrar}<//>

@@ -49,6 +49,25 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   datos por confirmar · 20 con datos de internet · 9 sin datos») y, junto al buscador, **«Filtros»** (16-12-2026): se
   abre bajo el buscador; con un filtro puesto el botón queda relleno y suma una ✕ que lo quita. La pestaña Productos ya
   no lleva número. En Imprimir, cada fila lleva su peso («100 g ▾») a la izquierda de − y +.
+- **18-12-2026 (0.11.0-beta.6):** «Filtros ✕» también en Imprimir; «Ir a imprimir» (y «Volver») vuelve a la pantalla
+  de Imprimir de la que se vino en la misma posición, con la búsqueda, el filtro, la tarjeta «Revisar» abierta y las
+  cantidades (`app/js/vuelta.js`, `ir(ruta, { comoEstaba: true })`); en una mezcla con pasas la pastilla dice
+  «50 g | Pasas / rubias ▾» (dos líneas con letra Normal, en la fila de − y +; una línea y sola con letra Grande o Muy
+  grande); un solo estilo de botón secundario (fondo blanco, borde verde grueso, texto verde en negrita); «Ej.: Argentina»
+  en Origen; la receta en una fila («Almendras · 35 %», la «g» dentro del cuadro y la tabla al lado si cabe); en Revisar,
+  «[Producto] usa datos de internet, que pueden no ser los de tu proveedor.» con «Sacar fotos de la bolsa». Las letras de
+  la etiqueta en la app son los mismos archivos del servidor (Arial y Helvetica = Arimo, sin `local()`), guardados desde
+  el principio para usarlos sin internet.
+- **Pedidos de la empresa (solo dev, 18-12-2026, `app/js/pedidos-dev.js`, `worker/pedidos.js`):** «Pedir que lo
+  completen» además anota el pedido en el servidor (Cloudflare KV, enlace `PEDIDOS`, el mismo espacio en las dos copias);
+  la app dev (y la local) lo pregunta al abrir y muestra «Pedidos de <marca> (N)» en Imprimir, con «Resuelto». Producción
+  no muestra nada. Sin el enlace no se anota nada (el pedido sigue en `pedidos/` de OneDrive).
+- **Infusiones y especias sin tabla (18-12-2026, RSA art. 115 b ii):** en Datos del producto y en «Qué lleva la etiqueta»,
+  «Tabla nutricional»: «Lleva tabla», «Infusión» o «Especia» (`nutrition_exempt`). Sin otros ingredientes la etiqueta va
+  sin tabla; con la tabla del proveedor va igual (voluntaria) y se puede quitar. Una infusión pide su «Preparación». La
+  app avisa si un texto habla de salud o de dosis (diurético, depurativo, adelgaza, cura, alivia, «tazas al día»…), si
+  aparece «sin azúcar añadida» (la app nunca la escribe) y, con los ingredientes de la bolsa (no con datos de internet),
+  si algo se llama chocolate sin «manteca de cacao».
 - **«El proveedor no lo dice»:** el producto conserva ⚠ con «Cambiar» en la lista y en la ficha, sin sumar al resumen.
 - **Completar al imprimir (16-12-2026):** si a una etiqueta le falta «Contiene», «Puede contener» u «Origen», Revisar lo
   resuelve en la misma pantalla con «Completar»; y quien llega a un producto desde Imprimir ve «Ir a imprimir»
@@ -150,6 +169,8 @@ de salida `dist`, rama `main` (dev) o `produccion`. Variables de entorno del pro
 gratis: 10 minutos al día). Variables: `MS_CLIENT_ID`, `CUENTAS` (correos de las cuentas permitidas, separados por
 coma), `ORIGENES` (dirección de la app, p. ej. `https://xxx.pages.dev`); secretos: `GEMINI_API_KEY` y, opcional,
 `USDA_API_KEY` (gratis, https://fdc.nal.usda.gov/api-key-signup; sin ella solo se rellena desde la biblioteca).
+Enlace opcional `PEDIDOS` (Cloudflare KV, un solo espacio para las dos copias): se crea una vez en el panel y su
+identificador va en `worker/wrangler.toml` (arriba y en `[env.produccion]`); no es secreto.
 **`keep_names = false` en `worker/wrangler.toml` es necesario:** la plantilla viaja como texto a la página del navegador y
 wrangler le agregaba llamadas que ahí no existen (test/worker-bundle.test.js lo revisa). Los errores quedan en los
 registros del Worker.

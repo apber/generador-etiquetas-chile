@@ -160,6 +160,26 @@ export const ALERT_TEXTS = {
     message: (p) => `"${p.text}" no es cierto: el producto lleva azúcar o jarabe añadidos.`,
     detail: () => 'Declaración falsa (Ley 19.496; RSA art. 120).',
   },
+  claim_no_added_sugar_phrase: {
+    message: (p) => `"${p.text}": esta etiqueta no usa «sin azúcar añadida». Cambie ese texto.`,
+    detail: () => 'Si la etiqueta dice «sin azúcar añadida» y el alimento no es libre, bajo ni reducido en calorías, debe decir además «este alimento no es libre en calorías» con la misma gráfica (RSA art. 120). La app no la escribe en ninguna etiqueta para no necesitar esa frase.',
+  },
+  claim_health_use: {
+    message: (p) => `"${p.text}" habla de salud o de dosis${p.word ? ` («${p.word}»)` : ''}. En la etiqueta de un alimento no se puede. Cambie ese texto.`,
+    detail: () => 'Un alimento no puede atribuirse efectos terapéuticos, curativos ni indicar dosis o posologías (RSA art. 110). Además, quien declara propiedades saludables queda obligado a llevar la tabla nutricional (art. 114), aunque sea una infusión.',
+  },
+  chocolate_no_cocoa_butter: {
+    message: () => 'Los ingredientes de la bolsa no dicen «manteca de cacao». Si la cobertura no es chocolate, la etiqueta debe decir «sabor a chocolate».',
+    detail: () => 'El chocolate tiene al menos 18 % de manteca de cacao (RSA art. 398); una cobertura sin ella es un sucedáneo y se rotula «sabor a chocolate» (art. 399). Revise los ingredientes en la bolsa del proveedor.',
+  },
+  exempt_other_ingredients: {
+    message: (p) => `Los ingredientes dicen ${p.words.map((w) => `«${w}»`).join(', ')}: con otros ingredientes, una infusión o especia lleva tabla nutricional.`,
+    detail: () => 'Solo las infusiones (té, hierbas, flores) y las especias sin otros ingredientes van sin tabla (RSA art. 115, letra b, numeral ii). Con aroma, azúcar u otro ingrediente, la tabla es obligatoria (lectura estricta).',
+  },
+  missing_preparation: {
+    message: () => 'Falta cómo prepararla. Una infusión debe decir su preparación; mientras tanto, la etiqueta sale sin ella.',
+    detail: () => 'La etiqueta debe traer las instrucciones de uso, incluida la reconstitución (RSA art. 107, letra l). Sin dosis diarias ni usos de salud (art. 110).',
+  },
   claim_no_salt_false: {
     message: (p) => `"${p.text}" no es cierto: el producto lleva sal.`,
     detail: () => 'Declaración falsa (Ley 19.496; RSA art. 120).',

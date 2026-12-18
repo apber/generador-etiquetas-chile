@@ -21,8 +21,26 @@ const demo = () => {
   Object.assign(sinOrigen, { id: 'mani-sin-origen', product_name: 'Maní sin origen' });
   sinOrigen.composition.country_of_origin = null;
   sinOrigen.presentations = [{ net_weight_g: 100, container: 'small_pouch', barcode: null, barcode_source: null }];
+  // Una mezcla con pasas que se pueden cambiar al imprimir (rubias o morenas; 18-12-2026)
+  const mix = structuredClone(products.find((p) => p.id === 'mezcla-demo'));
+  Object.assign(mix, { id: 'mix-pasas', product_name: 'Mix con pasas' });
+  mix.presentations = [{ net_weight_g: 50, container: 'small_pouch', barcode: null, barcode_source: null }];
+  const pasas = (id, product_name) => {
+    const x = structuredClone(products.find((p) => p.id === 'pasas-con-aceite'));
+    Object.assign(x, { id, product_name, status: 'inactive' });
+    x.presentations[0].barcode = null;
+    return x;
+  };
+  const [rubias, morenas] = [pasas('pasas-rubias-demo', 'Pasas rubias'), pasas('pasas-morenas-demo', 'Pasas morenas')];
+  mix.recipe.components[1] = { ...mix.recipe.components[1], product: 'pasas-rubias-demo', alternatives: ['pasas-morenas-demo'] };
+  // Una infusión sin tabla (RSA art. 115 b ii) a partir del maní (datos ficticios)
+  const hierba = structuredClone(products.find((p) => p.id === 'mani-tostado'));
+  Object.assign(hierba, { id: 'hierba-demo', product_name: 'Hierba demo', description: ['HIERBA DEMO'], highlight: [], nutrition_exempt: 'stimulant',
+    nutrition: { serving: null, per_100g: {} } });
+  hierba.presentations = [{ net_weight_g: 50, container: 'small_pouch', barcode: null, barcode_source: null }];
+  Object.assign(hierba.composition, { ingredients: 'hojas de hierba demo (Planta ficticia)', contains: [], usage_instructions: null });
   return { company: JSON.parse(readFileSync(`${raiz}demo/company.json`, 'utf8')),
-    products: [...products, sinOrigen, simple('chia', 'Chía'), simple('fantasia', 'Té de fantasía'), simple('mix-cliente', 'Mix del cliente', { type: 'mix' })] };
+    products: [...products, sinOrigen, mix, rubias, morenas, hierba, simple('chia', 'Chía'), simple('fantasia', 'Té de fantasía'), simple('mix-cliente', 'Mix del cliente', { type: 'mix' })] };
 };
 
 before(async () => {
@@ -181,9 +199,14 @@ test('receta solo esta vez y guardada en el producto', { skip, timeout: 60_000 }
     await pg.locator('#rec-agregar').selectOption(op);
     await pg.locator('.rec-fila input').last().fill(g);
   }
-  assert.deepEqual(await pg.locator('.rec-pct').allTextContents(), ['66,7 %', '33,3 %']);
+  assert.deepEqual(await pg.locator('.rec-pct output').allTextContents(), ['66,7 %', '33,3 %']);
+  // «Maní tostado · 66,7 %» junto al nombre y la «g» dentro del cuadro de los gramos (18-12-2026)
+  assert.equal((await pg.locator('.rec-fila .n').first().textContent()).trim(), 'Maní tostado · 66,7 %');
+  const [cuadro, g] = [await pg.locator('.rec-g').first().boundingBox(), await pg.locator('.rec-g span').first().boundingBox()];
+  assert.ok(g.x + g.width <= cuadro.x + cuadro.width && g.x > cuadro.x + cuadro.width / 2);
   await pg.getByRole('button', { name: 'Usar solo esta vez' }).click();
-  await pg.getByText('100 g · receta de esta vez').waitFor();
+  await pg.locator('li.prod', { hasText: 'Mix del cliente' }).locator('.chip.mix', { hasText: 'Receta' }).waitFor();
+  assert.deepEqual(await pg.locator('li.prod', { hasText: 'Mix del cliente' }).locator('.chip.mix .var > span').allTextContents(), ['Receta', 'de esta vez']);
   assert.equal((await ficha(pg, 'mix-cliente')).status, 'pending');
   await ir('/imprimir/revisar');
   await guardada(pg, 'mix-cliente', await pg.evaluate(() => window.__etiquetas.estado.seleccion['mix-cliente']));
@@ -195,4 +218,125 @@ test('receta solo esta vez y guardada en el producto', { skip, timeout: 60_000 }
   assert.equal(Math.round(p.recipe.components.reduce((s, c) => s + c.g_per_100g, 0) * 100), 10000);
   assert.deepEqual(errores, []);
   await ctx.close();
+});
+
+// ---- 18-12-2026 (decisiones-3 (68) y (67)) ----
+const caja = (l) => l.boundingBox();
+
+test('Imprimir: «Filtros ✕» como en Productos; «Ir a imprimir» vuelve a la misma posición, con la búsqueda y el filtro', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, errores } = await abrir();
+  await pg.getByRole('button', { name: 'Filtros', exact: true }).click();
+  await pg.getByRole('button', { name: /^Con datos de internet|^Sin datos/ }).first().click();
+  const equis = pg.locator('.filtros .equis');
+  assert.ok((await caja(equis)).width >= 48);
+  await equis.click();
+  await pg.getByLabel('Buscar producto').fill('a');
+  // Bajar hasta un producto y entrar a él por su tarjeta «Revisar»
+  const fila = pg.locator('li.prod', { hasText: 'Maní sin origen' });
+  await fila.getByRole('button', { name: /Revisar/ }).click();
+  // El desplazamiento en el momento de tocar (Playwright desplaza para que el botón quede libre del pie fijo)
+  await pg.evaluate(() => document.addEventListener('click', () => { window.__y = window.scrollY; }, { capture: true, once: true }));
+  await fila.locator('.rev-tarjeta button').first().click();
+  const y = await pg.evaluate(() => window.__y);
+  assert.ok(y > 100, `desplazamiento ${y}`);
+  await pg.getByRole('button', { name: 'Ir a imprimir' }).click();
+  await pg.getByRole('heading', { name: 'Imprimir etiquetas' }).waitFor();
+  await pg.waitForFunction((y0) => Math.abs(window.scrollY - y0) < 3, y);
+  assert.equal(await pg.getByLabel('Buscar producto').inputValue(), 'a');
+  assert.ok(await fila.locator('.rev-tarjeta').isVisible(), 'la tarjeta «Revisar» sigue abierta');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('fila del Mix: «50 g | Pasas / rubias ▾» junto a − y + con letra Normal; sola con Muy grande', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, errores } = await abrir();
+  await pg.getByLabel('Buscar producto').fill('mix con pasas');
+  const chip = pg.locator('.chip.mix');
+  await chip.waitFor();
+  assert.deepEqual(await chip.locator('.var > span').allTextContents(), ['Pasas', 'rubias']);
+  const [l1, l2] = await chip.locator('.var > span').evaluateAll((e) => e.map((x) => x.getBoundingClientRect().top));
+  assert.ok(l2 > l1 + 10, 'en dos líneas');
+  const [c, m] = [await caja(chip), await caja(pg.locator('.cont').first())];
+  assert.ok(Math.abs((c.y + c.height / 2) - (m.y + m.height / 2)) < 2, 'en la misma fila');
+  assert.ok(c.height >= 48 && c.height <= 50, `alto ${c.height}`);
+  await pg.evaluate(() => window.__etiquetas.guardarAjustes({ ts: 1.3 }));
+  await pg.waitForFunction(() => document.querySelector('.app').dataset.letra === 'grande');
+  const [c2, m2] = [await caja(chip), await caja(pg.locator('.cont').first())];
+  assert.ok(m2.y >= c2.y + c2.height - 1, '− y + bajan');
+  const lineas = await chip.locator('.var > span').evaluateAll((e) => e.map((x) => Math.round(x.getBoundingClientRect().top)));
+  assert.equal(lineas[0], lineas[1], 'en una línea');
+  assert.ok(m2.x + m2.width > 300, '− y + a la derecha');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('Revisar: aviso de datos de internet con «Sacar fotos de la bolsa»; botón secundario único; Origen con ejemplo', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/productos/chia/internet');
+  await pg.getByRole('button', { name: 'Usar estos datos' }).click();
+  await pg.getByText('Chía ya tiene sus datos.').waitFor();
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ chia: { n: 1, peso: 100, variante: {} }, 'mani-sin-origen': { n: 1, peso: 100, variante: {} } }));
+  await ir('/imprimir/revisar');
+  await pg.getByText('Chía usa datos de internet, que pueden no ser los de tu proveedor.').waitFor();
+  const fotos = pg.getByRole('button', { name: 'Sacar fotos de la bolsa' });
+  const estilo = await fotos.evaluate((b) => { const s = getComputedStyle(b); return [s.borderTopWidth, s.borderTopColor, s.color, s.fontWeight, s.borderTopLeftRadius, s.backgroundColor]; });
+  // 2,5 px se dibujan con los píxeles del teléfono (en este, 2,3 px: Chrome informa 2px)
+  assert.ok(parseFloat(estilo[0]) >= 2, estilo[0]);
+  assert.deepEqual(estilo.slice(1), ['rgb(72, 90, 23)', 'rgb(72, 90, 23)', '700', '10px', 'rgb(255, 255, 255)']);
+  assert.ok((await caja(fotos)).height >= 48);
+  await pg.getByRole('button', { name: 'Completar' }).first().click();
+  assert.equal(await pg.locator('textarea#t').getAttribute('placeholder'), 'Ej.: Argentina');
+  const nodice = pg.getByRole('button', { name: 'El proveedor no lo dice' });
+  assert.equal(await nodice.locator('svg use').getAttribute('href'), '#i-nodice');
+  assert.ok(parseFloat(await nodice.evaluate((b) => getComputedStyle(b).borderTopWidth)) >= 2);
+  await fotos.click();
+  await pg.getByRole('heading', { name: /fotos/i }).first().waitFor();
+  assert.match(await pg.evaluate(() => location.hash), /#\/productos\/chia\/fotos\/nuevas/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('pedidos: «Pedir que lo completen» queda en el servidor y la app dev (o local) los muestra en Imprimir', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/productos/fantasia/internet');
+  await pg.getByRole('button', { name: 'Pedir que lo completen' }).click();
+  await pg.getByText('Pedido enviado. Si tienes la bolsa, también puedes sacarle fotos.').waitFor();
+  await pg.waitForTimeout(300);
+  await pg.reload();   // «al abrir la app» se consulta
+  await ir('/imprimir');
+  await pg.getByText('Pedidos de Frutos Demo (1)').click();
+  await pg.locator('.pedido', { hasText: 'Té de fantasía' }).waitFor();
+  await pg.getByRole('button', { name: 'Marcar resuelto el pedido de Té de fantasía' }).click();
+  await pg.getByText('Pedido de Té de fantasía marcado como resuelto.').waitFor();
+  await pg.getByText(/^Pedidos de Frutos Demo/).waitFor({ state: 'detached' });
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('infusión sin tabla: la vista previa sin tabla, «Tabla nutricional» en Qué lleva la etiqueta y la preparación se pide', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const v = await pg.evaluate(() => window.__etiquetas.vistaPrevia('hierba-demo', { peso: 50, variante: {} }));
+  assert.ok(v.html && !v.html.includes('INFORMACIÓN NUTRICIONAL'));
+  await ir('/productos/hierba-demo/lleva');
+  await pg.getByText(/Este producto no lleva tabla: es una infusión sin otros ingredientes/).waitFor();
+  await ir('/productos/hierba-demo/datos');
+  await pg.getByText('Falta cómo prepararla. Mientras tanto, la etiqueta sale sin esa línea.').waitFor();
+  await pg.getByRole('button', { name: 'Escribir el dato' }).first().click();
+  await pg.locator('textarea#t').fill('Beber 3 tazas al día');
+  await pg.getByRole('button', { name: 'Guardar' }).click();
+  await pg.getByText(/habla de salud o de dosis \(«tazas al día»\)/).first().waitFor();
+  await ir('/productos/hierba-demo/editar/nutrition_exempt');
+  await pg.getByRole('radio', { name: /Lleva tabla/ }).check();
+  await pg.getByRole('button', { name: 'Guardar' }).click();
+  await pg.getByText('La etiqueta lleva la tabla nutricional.').waitFor();
+  assert.equal((await ficha(pg, 'hierba-demo')).nutrition_exempt, undefined);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('letras de la etiqueta: las del servidor (Arimo), nunca las del dispositivo', { skip }, async () => {
+  const css = readFileSync(`${raiz}app/estilos.css`, 'utf8');
+  for (const f of ['Arial', 'Helvetica']) assert.match(css, new RegExp(`@font-face\\{font-family:${f};src:url\\(fonts/arimo\\.woff2\\)`));
+  assert.doesNotMatch(css, /local\(/);
+  assert.match(readFileSync(`${raiz}app/sw.js`, 'utf8'), /fonts\/arimo\.woff2/);
 });

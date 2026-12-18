@@ -207,3 +207,61 @@ test('arreglo 8: a barcode with a wrong check digit is not drawn and asks for a 
   assert.equal(d.barcode, null);
   assert.ok(!d.alerts.some((x) => x.code === 'missing_barcode'));
 });
+
+// ---- Infusiones y especias sin tabla, preparación, salud, chocolate (18-12-2026, decisiones-3 (67)) ----
+/** Una infusión de una sola planta a partir de la ficha del maní (datos ficticios). */
+function infusion(store, change = (p) => p) {
+  return withProduct(store, 'mani-tostado', (p) => change(Object.assign(p, {
+    product_name: 'Hierba demo', description: ['HIERBA DEMO'], highlight: [], nutrition_exempt: 'stimulant',
+    composition: { ...p.composition, ingredients: 'hojas de hierba demo (Planta ficticia)', contains: [], usage_instructions: '1 cucharadita en 1 taza de agua hirviendo' },
+    nutrition: { serving: null, per_100g: {} },
+  })));
+}
+
+test('an infusion with no other ingredients goes without table, seals or table alerts', () => {
+  const d = build(infusion(demo()), 'mani-tostado');
+  assert.equal(d.nutrition, null);
+  assert.deepEqual(d.tableExemption, { kind: 'stimulant', applies: true, voluntary: false });
+  assert.deepEqual(d.front.seals, []);
+  assert.ok(!codes(d).some((c) => /^(missing_nutrient|missing_serving|seal_unknown|missing_preparation)/.test(c)), codes(d).join());
+  // The other labels keep exactly the same data (their key does not change)
+  assert.ok(!('tableExemption' in build(demo(), 'mani-tostado')));
+});
+
+test('an exempt product with other ingredients needs the table; an infusion without preparation is warned', () => {
+  const d = build(infusion(demo(), (p) => { p.composition.ingredients = 'té verde, aroma natural de frutilla'; return p; }), 'mani-tostado');
+  const a = d.alerts.find((x) => x.code === 'exempt_other_ingredients');
+  assert.equal(a.print, 'review');
+  assert.deepEqual(a.params.words, ['aroma']);
+  assert.ok(d.nutrition && codes(d).includes('missing_serving'));
+  const s = build(infusion(demo(), (p) => { p.composition.usage_instructions = null; return p; }), 'mani-tostado');
+  assert.equal(s.alerts.find((x) => x.code === 'missing_preparation').print, 'ask');
+  // A spice does not need a preparation
+  assert.ok(!codes(build(infusion(demo(), (p) => { p.nutrition_exempt = 'spice'; p.composition.usage_instructions = null; return p; }), 'mani-tostado')).includes('missing_preparation'));
+});
+
+test('voluntary table: only with the supplier\'s data, and the user can leave it out', () => {
+  const conTabla = (store) => infusion(store, (p) => { p.nutrition = structuredClone(demo().products.get('mani-tostado').nutrition); return p; });
+  const d = build(conTabla(demo()), 'mani-tostado');
+  assert.ok(d.nutrition?.rows.length);
+  assert.equal(d.tableExemption.voluntary, true);
+  const fuera = build(withProduct(conTabla(demo()), 'mani-tostado', (p) => { p.label_parts = { table: false }; return p; }), 'mani-tostado');
+  assert.equal(fuera.nutrition, null);
+  const internet = withProduct(conTabla(demo()), 'mani-tostado', (p) => { p.sources[0].level = 3; return p; });
+  assert.equal(build(internet, 'mani-tostado').nutrition, null);
+});
+
+test('health uses, «sin azúcar añadida» and chocolate without cocoa butter are warned', () => {
+  const salud = build(infusion(demo(), (p) => { p.composition.usage_instructions = 'Beber 3 tazas al día'; return p; }), 'mani-tostado');
+  const a = salud.alerts.find((x) => x.code.startsWith('claim_health_use'));
+  assert.equal(a.print, 'review');
+  assert.match(a.message, /tazas al día/);
+  const azucar = build(withProduct(demo(), 'mani-tostado', (p) => { p.highlight = ['SIN AZÚCAR AÑADIDA']; return p; }), 'mani-tostado');
+  assert.ok(codes(azucar).includes('claim_no_added_sugar_phrase:highlight'));
+  const choco = (level) => build(withProduct(demo(), 'mani-tostado', (p) => {
+    p.description = ['MANÍ CON', 'CHOCOLATE DE LECHE']; p.composition.ingredients = 'cobertura (azúcar, grasa vegetal, cacao, {leche}), {maní}';
+    p.sources[0].level = level; return p;
+  }), 'mani-tostado');
+  assert.equal(choco(1).alerts.find((x) => x.code === 'chocolate_no_cocoa_butter').print, 'ask');
+  assert.ok(!codes(choco(4)).includes('chocolate_no_cocoa_butter'));   // datos de internet: no
+});

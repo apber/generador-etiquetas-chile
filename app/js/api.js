@@ -51,6 +51,8 @@ export const api = {
   },
   /** Datos de internet de un alimento por su nombre: { status, food?, detail? } (src/reference/search.js). */
   async referencia(nombre) { return (await pedir('/api/referencia', { nombre })).json(); },
+  /** «Pedir que lo completen» (18-12-2026): anotar, ver y dar por resuelto un pedido en el servidor (Cloudflare KV). */
+  async pedido(accion, cuerpo = {}) { return (await pedir(`/api/pedidos/${accion}`, cuerpo)).json(); },
   /** fetch para src/reading/gemini.js: la misma llamada a Gemini, pero por el servidor (que tiene la clave). */
   geminiFetch: async (url, init) => {
     const u = new URL(url);

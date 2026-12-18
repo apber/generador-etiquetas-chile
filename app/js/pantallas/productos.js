@@ -8,6 +8,7 @@ import { avisos, datosBase, estadosPendientes, deInternet, noDice } from '../pro
 import { ListaProductos } from './lista.js';
 import { codigos } from './ajustes.js';
 import { conAro, libres } from '../colores.js';
+import { tableExemption } from '../../../src/label-data.js';
 import { nombreColor } from '../colores.js';
 import { vistaPrevia, partes } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
@@ -179,7 +180,7 @@ export function Lleva({ id }) {
   const cambiar = async (clave, va) => {
     const antes = p.label_parts;
     await guardarProducto({ ...p, label_parts: { ...pt, [clave]: va } });
-    const n = clave === 'highlight' ? T.lleva.destacado : T.lleva.siguenos;
+    const n = { highlight: T.lleva.destacado, follow_us: T.lleva.siguenos, table: T.lleva.tablaVoluntaria }[clave];
     avisar(va ? T.lleva.vuelve(n) : T.lleva.saleSin(n), () => guardarProducto({ ...estado.products.get(id), label_parts: antes }));
   };
   const hl = (p.highlight ?? []).join(' ');
@@ -195,6 +196,7 @@ export function Lleva({ id }) {
           d=${q ? T.lleva.quitado(fecha(q.date)) : T.lleva.motivo(motivoSello(e))}
           onClick=${() => ir(`/productos/${id}/sello/${e.id}`)} />`;
       })}</div>` : html`<p class="chico">${T.lleva.sinSellos}</p>`}
+    ${p.type === 'simple' && html`<${SeccionTabla} p=${p} pt=${pt} cambiar=${cambiar} />`}
     <h2>${T.lleva.otrasT}</h2>
     <p class="chico">${T.lleva.otrasD}</p>
     <div class="tarjeta lista">
@@ -203,6 +205,23 @@ export function Lleva({ id }) {
     </div>
   <//>`;
 }
+/**
+ * Tabla nutricional de una infusión o especia (18-12-2026, RSA art. 115 b ii): sin otros ingredientes no la necesita;
+ * con la tabla del proveedor puede ir igual (voluntaria) y se quita aquí. «Cambiar» dice si el producto es una de ellas.
+ */
+function SeccionTabla({ p, pt, cambiar }) {
+  const ex = tableExemption(p);
+  const L = T.lleva;
+  const conTablaProv = ex?.applies && tableExemption({ ...p, label_parts: { ...pt, table: true } }).voluntary;
+  return html`<h2>${L.tablaT}</h2>
+    ${ex?.applies && !conTablaProv && html`<p class="chico">${L.sinTabla(L.tipo[ex.kind])} ${L.sinTablaInternet}</p>`}
+    ${ex && !ex.applies && html`<p class="chico">${L.conTabla(ex.otherIngredients.map((w) => `«${w}»`).join(', '))}</p>`}
+    <div class="tarjeta lista">
+      ${conTablaProv && html`<${Interruptor} primera n=${L.tablaVoluntaria} d=${L.tablaVoluntariaD} va=${pt.table !== false} onClick=${() => cambiar('table', pt.table === false)} />`}
+      <${Fila} primera=${!conTablaProv} n=${T.datos.tablaNut} d=${T.datos.exenta[p.nutrition_exempt ?? 'no']} onClick=${() => ir(`/productos/${p.id}/editar/nutrition_exempt`)} />
+    </div>`;
+}
+
 const SELLO_NOMBRE = { energy: 'ALTO EN CALORÍAS', sugars: 'ALTO EN AZÚCARES', saturated_fat: 'ALTO EN GRASAS SATURADAS', sodium: 'ALTO EN SODIO' };
 
 export function Sello({ id, sello }) {

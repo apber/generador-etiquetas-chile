@@ -11,11 +11,18 @@ keep_names = false
 browser = { binding = "BROWSER" }
 rules = [{ type = "Data", globs = ["**/*.woff2"], fallthrough = true }]
 
+# Pedidos «Pedir que lo completen» (18-12-2026): un espacio de Cloudflare KV compartido por las dos copias (producción
+# anota, la app dev muestra la lista). Se crea una vez en el panel (Storage & Databases → KV → «Create», p. ej.
+# «etiquetas-pedidos») y su identificador va aquí y en [env.produccion] (no es secreto: sin la cuenta no sirve).
+# Sin este enlace la app funciona igual: el pedido queda solo en la carpeta de OneDrive.
+# kv_namespaces = [{ binding = "PEDIDOS", id = "<identificador>" }]
+
 [env.produccion]
 name = "etiquetas-api"
 keep_vars = true
 keep_names = false
 browser = { binding = "BROWSER" }
+# kv_namespaces = [{ binding = "PEDIDOS", id = "<identificador>" }]
 
 # Registros del servidor en el panel de Cloudflare (Observability), en las dos copias
 [observability.logs]

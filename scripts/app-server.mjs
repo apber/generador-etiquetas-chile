@@ -12,6 +12,7 @@ import { renderLabelPdf } from '../src/render/label-pdf.js';
 import { appLabelFontsCss } from '../src/node/app-fonts.js';
 import { buscarReferencia } from '../worker/referencia.js';
 import { prepararEtiqueta, devolverEtiqueta } from '../worker/etiqueta.js';
+import { anotarPedido, listarPedidos, resolverPedido, KvEnMemoria } from '../worker/pedidos.js';
 
 const RAIZ = join(fileURLToPath(import.meta.url), '..', '..');
 const PORT = Number(process.env.PORT ?? 8787);
@@ -20,6 +21,7 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf' };
 
 let navegador = null;
+const pedidos = new KvEnMemoria();   // los pedidos «Pedir que lo completen», mientras corre el servidor local
 const fontsCss = appLabelFontsCss();
 async function pagina() {
   navegador ??= await chromium.launch();
@@ -46,6 +48,11 @@ async function api(req, res, ruta) {
   }
   if (ruta === '/api/referencia' && req.method === 'POST') {
     return json(res, 200, await buscarReferencia(JSON.parse(await leerCuerpo(req)), { clave: process.env.USDA_API_KEY, fetchImpl: fetch }));
+  }
+  if (ruta.startsWith('/api/pedidos/') && req.method === 'POST') {
+    const b = JSON.parse((await leerCuerpo(req)).toString() || '{}');
+    const f = { '/api/pedidos/anotar': anotarPedido, '/api/pedidos/lista': listarPedidos, '/api/pedidos/resolver': resolverPedido }[ruta];
+    if (f) return json(res, 200, await f(pedidos, b));
   }
   if (ruta.startsWith('/api/gemini/') && req.method === 'POST') {
     const clave = process.env.GEMINI_API_KEY;

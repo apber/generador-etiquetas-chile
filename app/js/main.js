@@ -1,11 +1,11 @@
 // App de etiquetas: arranque y direcciones (#/…). La app abre en Imprimir (ronda 4b).
 import { html, render, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { T } from '../textos.js';
-import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion } from './datos/almacen.js';
+import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion, guardarAjustes } from './datos/almacen.js';
 import { ENTORNO, conOneDrive } from './config.js';
 import { entrar, terminarEntrada, sesionGuardada } from './datos/sesion.js';
 import { iniciarSincronizacion, sincronizar, sincronizarLuego } from './datos/onedrive.js';
-import { Btn, ir } from './ui.js';
+import { Btn, ir, navegacion } from './ui.js';
 import { readZip, dataFolderFiles } from '../../src/zip-read.js';
 import { seguirLecturas } from './lectura.js';
 import * as Imp from './pantallas/imprimir.js';
@@ -16,7 +16,7 @@ import * as Datos from './pantallas/datos.js';
 import * as Impr from './pantallas/impresora.js';
 import * as Int from './pantallas/internet.js';
 import * as Rec from './pantallas/receta.js';
-import { anotarRuta } from './vuelta.js';
+import { anotarRuta, desplazamientoDe } from './vuelta.js';
 import { vistaPrevia } from './etiquetas.js';
 
 const ruta = () => (location.hash.replace(/^#/, '') || '/imprimir').split('?')[0];
@@ -70,6 +70,24 @@ function pantalla(r) {
   return html`<${Imp.Elegir} />`;
 }
 
+/**
+ * Desplaza a y cuando la pantalla nueva ya está dibujada. Algunas (Revisar) terminan de dibujarse después: se insiste
+ * hasta 2 s mientras la página no alcance esa altura, salvo que la persona ya se haya movido.
+ */
+function volverA(y) {
+  window.scrollTo(0, 0);
+  if (!y) return;
+  const hasta = Date.now() + 2000;
+  let puesto = null;
+  const paso = () => {
+    if (puesto != null && Math.abs(window.scrollY - puesto) > 2) return;   // la persona se movió
+    window.scrollTo(0, y);
+    puesto = window.scrollY;
+    if (Math.abs(puesto - y) > 2 && Date.now() < hasta) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+}
+
 /** Primera vez: entrar con Microsoft (o, en la versión de prueba, cargar la marca inventada). */
 function Bienvenida({ error, trayendo }) {
   const [ocupado, setOcupado] = useState(false);
@@ -117,8 +135,17 @@ function App() {
   useAlmacen();
   const [r, setR] = useState(ruta());
   const [inicio, setInicio] = useState({ error: null, trayendo: null });
+  const actual = useRef(ruta());
   useEffect(() => {
-    const f = () => { anotarRuta(ruta()); setR(ruta()); window.scrollTo(0, 0); };
+    const f = () => {
+      const nueva = ruta();
+      anotarRuta(nueva, actual.current, window.scrollY);
+      actual.current = nueva;
+      const y = navegacion.comoEstaba === nueva ? desplazamientoDe(nueva) : 0;
+      navegacion.comoEstaba = null;
+      setR(nueva);
+      volverA(y);
+    };
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
@@ -163,4 +190,4 @@ async function arrancar() {
 arrancar();
 
 // Para las pruebas automáticas (Playwright): cargar datos sin pasar por OneDrive
-window.__etiquetas = { importar, estado, ir, guardarSeleccion, vistaPrevia };   // para las pruebas (test/app-flujos.test.js)
+window.__etiquetas = { importar, estado, ir, guardarSeleccion, guardarAjustes, vistaPrevia };   // para las pruebas (test/app-flujos.test.js)

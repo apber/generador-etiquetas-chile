@@ -74,7 +74,9 @@ export function backContent(d, company, opts = {}) {
     contains: d.contains.text ? esc(endDot(d.contains.text)) : null,
     mayContain: d.mayContain.text ? esc(endDot(d.mayContain.text)) : null,
     storage: d.storage ? esc(d.storage) : null,
-    extra: [d.usageInstructions, d.extraText].filter(Boolean).map(esc),
+    // An infusion's preparation goes with its title (RSA art. 107 l; 18-12-2026)
+    extra: [d.usageInstructions && (d.tableExemption?.kind === 'stimulant' ? `<b>PREPARACIÓN:</b> ${esc(endDot(d.usageInstructions))}` : esc(d.usageInstructions)),
+      d.extraText && esc(d.extraText)].filter(Boolean),
     packer: { title: esc(d.packer.title), text: esc(d.packer.text) },
     res: resHtml,
     table: d.nutrition,
@@ -89,6 +91,9 @@ export function backContent(d, company, opts = {}) {
 
 function table(c) {
   const n = c.table;
+  // Without a table (an infusion or spice with no other ingredients, RSA art. 115 b ii; 18-12-2026), the column is
+  // empty: the ingredients panel takes the width and the social block finds its place as usual
+  if (!n) return '';
   const cols = n.columns ?? { per100g: '100 g', perServing: 'Porción' };
   const pad = '0.4px';
   const rows = n.rows.map((r, i) => {

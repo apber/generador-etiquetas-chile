@@ -223,6 +223,8 @@ async function aplicar(id) {
     reading: { id, date: l.fecha.slice(0, 10), pending: !N },
     ...(anterior?.confirmed_alerts ? { confirmed_alerts: anterior.confirmed_alerts } : {}),
     ...(anterior?.label_parts ? { label_parts: anterior.label_parts } : {}),
+    // Infusión o especia sin tabla (18-12-2026): sigue siéndolo con los datos de la bolsa
+    ...(anterior?.nutrition_exempt ? { nutrition_exempt: anterior.nutrition_exempt } : {}),
     ...(anterior?.last_print ? { last_print: anterior.last_print } : {}),
     // La tabla de internet que tenía queda guardada: se puede elegir en la receta de una mezcla (16-12-2026)
     ...(keepReferenceTable(anterior) ? { nutrition_reference: keepReferenceTable(anterior) } : {}),
