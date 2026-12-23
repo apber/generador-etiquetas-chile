@@ -53,7 +53,8 @@ export function backContent(d, company, opts = {}) {
   // its title with missingText instead. The print alert names it either way.
   const placeholder = opts.missingSections === 'placeholder' ? (opts.missingText ?? '[por confirmar]') : null;
   const segs = d.ingredients?.segments;
-  const ing = segs ? endDot(segs.map((s) => (s.bold ? `<b>${esc(s.text)}</b>` : esc(s.text))).join('')) : placeholder;
+  const seg = (s) => { const t = s.italic ? `<i>${esc(s.text)}</i>` : esc(s.text); return s.bold ? `<b>${t}</b>` : t; };
+  const ing = segs ? endDot(segs.map(seg).join('')) : placeholder;
   const originText = d.origin.text ?? placeholder;
   const res = d.healthPermit;
   const m = res.match(/^(.*?)(N° \S+)\s*(– .*)$/);

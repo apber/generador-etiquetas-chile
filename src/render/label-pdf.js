@@ -12,7 +12,7 @@ const CSS_PX_PER_MM = 96 / 25.4;
 export const LABEL_SCALE = CSS_PX_PER_MM / MM;   // label px (1 mm = 3.7816 px) → CSS px
 
 /** Fonts requested by name before measuring or printing (fonts.ready alone only waits for loads already started). */
-export const LABEL_FONTS = ["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", '700 8px Montserrat', '800 8.5px Montserrat',
+export const LABEL_FONTS = ["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", "italic 400 6.2px 'Roboto Condensed'", '700 8px Montserrat', '800 8.5px Montserrat',
   '400 6.6px Arial', '700 6.6px Arial'];
 
 /**

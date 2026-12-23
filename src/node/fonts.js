@@ -12,6 +12,7 @@ export const FONTS_DIR = process.env.LABEL_FONTS_DIR ?? join(repoRoot, '.cache',
 const FONTS = {
   'Montserrat.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/montserrat/Montserrat%5Bwght%5D.ttf',
   'RobotoCondensed.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf',
+  'RobotoCondensed-Italic.ttf': 'https://raw.githubusercontent.com/google/fonts/main/ofl/robotocondensed/RobotoCondensed-Italic%5Bwght%5D.ttf',
 };
 
 /** Downloads the fonts if they are missing and returns the @font-face rules (file:// addresses). */
@@ -26,5 +27,6 @@ export async function labelFontsCss(dir = FONTS_DIR) {
   }
   const url = (n) => pathToFileURL(join(dir, n)).href;
   return `@font-face{font-family:"Roboto Condensed";src:url("${url('RobotoCondensed.ttf')}");font-weight:100 900}`
+    + `@font-face{font-family:"Roboto Condensed";src:url("${url('RobotoCondensed-Italic.ttf')}");font-weight:100 900;font-style:italic}`
     + `@font-face{font-family:Montserrat;src:url("${url('Montserrat.ttf')}");font-weight:100 900}`;
 }

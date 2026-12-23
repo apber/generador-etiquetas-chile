@@ -1,15 +1,19 @@
 // Producto nuevo (ronda 2 y 4b): fotos de la bolsa → lectura (los dos lectores) → resultado simple, una cosa a la vez.
+// Sin la bolsa, basta con el nombre (23-12-2026, decisiones-3 (71)).
 import { html, useEffect, useState, useRef } from '../../vendor/preact-htm.js';
 import { T } from '../../textos.js';
-import { Cab, Btn, Nota, Info, Ico, ir, avisar } from '../ui.js';
+import { Cab, Btn, Nota, Info, Ico, Opcion, ir, avisar } from '../ui.js';
 import { Pantalla } from '../marco.js';
-import { estado, useAlmacen } from '../datos/almacen.js';
+import { estado, useAlmacen, guardarProducto, eliminarProducto } from '../datos/almacen.js';
 import { prepareImage } from '../../../src/reading/image-browser.js';
 import { iniciarLectura, useLectura, cancelarLectura, avisosLectura } from '../lectura.js';
 import { avisos } from '../productos-info.js';
 import { textoAviso } from '../avisos.js';
 import { esTelefono } from './imprimir.js';
 import { nombreCampo } from './datos.js';
+import { CampoNombre, errorNombre } from './productos.js';
+import { limpio, pareceMezcla, fichaSoloNombre } from '../nombres.js';
+import { primerLibre } from '../colores.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 
 // Las fotos elegidas sobreviven al ir y volver de la cámara (la página puede recargarse en algunos teléfonos)
@@ -60,6 +64,44 @@ export function Fotos({ productoId = null }) {
       : html`<div class=${`soltar${encima ? ' encima' : ''}`} onDragOver=${(e) => { e.preventDefault(); setEncima(true); }} onDragLeave=${() => setEncima(false)} onDrop=${soltar}>
         <p>${T.nuevo.soltar}</p><${Btn} tipo="secundario" ico="archivo" onClick=${() => galeria.current.click()}>${T.nuevo.elegirArchivos}<//></div>`}
     ${listas.length > 0 && html`<${Btn} onClick=${leer}>${listas.every((f) => f.ok) ? T.nuevo.leer(listas.length) : T.nuevo.leerIgual}<//>`}
+    ${!productoId && !fotos.length && html`<div class="grupo otra-via"><p>${T.nuevo.sinBolsa}</p>
+      <${Btn} tipo="secundario" onClick=${() => ir('/nuevo/nombre')}>${T.nuevo.soloNombre}<//></div>`}
+  <//>`;
+}
+
+/**
+ * Agregar un producto solo con su nombre (23-12-2026): queda «Sin datos», con su color del aro, y su etiqueta se puede
+ * imprimir. Si el nombre dice que es una mezcla, se pregunta quién la arma: la propia se completa con la receta; la que
+ * viene lista, con las fotos de su bolsa.
+ */
+export function SoloNombre() {
+  const [v, setV] = useState('');
+  const [err, setErr] = useState(null);
+  const [nuestra, setNuestra] = useState('si');
+  const guardando = useRef(false);
+  const mezcla = pareceMezcla(v);
+  const agregar = async () => {
+    if (guardando.current) return;   // un segundo toque no hace nada
+    const n = limpio(v), mal = errorNombre(n);
+    if (mal) { setErr(mal); return; }
+    guardando.current = true;
+    const p = fichaSoloNombre(n, { productos: estado.products, color: primerLibre(), mezcla: mezcla && nuestra === 'si' });
+    try { await guardarProducto(p); } catch (e) { guardando.current = false; throw e; }
+    ir(`/productos/${p.id}`, { reemplazar: true });
+    avisar(T.nuevo.agregado, async () => {
+      await eliminarProducto(p.id);
+      if (location.hash.startsWith(`#/productos/${p.id}`)) ir('/productos', { reemplazar: true });
+    });
+  };
+  return html`<${Pantalla} sec="productos" titulo=${T.nuevo.soloNombre}
+    cab=${html`<${Cab} volver="/nuevo" etiquetaVolver="Volver a las fotos" donde=${T.nuevo.donde} />`}>
+    <p>${T.nuevo.soloNombreD}</p>
+    <${CampoNombre} valor=${v} error=${err} ejemplo=${T.nuevo.nombreEj} onCambio=${(x) => { setV(x); setErr(null); }} onIntro=${agregar} />
+    ${mezcla && html`<div class="grupo"><h2 id="t-mezcla">${T.nuevo.mezclaT}</h2>
+      <div class="tarjeta lista" role="radiogroup" aria-labelledby="t-mezcla">
+        <${Opcion} nombre="mezcla" valor="si" elegido=${nuestra === 'si'} n=${T.nuevo.mezclaNuestra} d=${T.nuevo.mezclaNuestraD} onElegir=${setNuestra} />
+        <${Opcion} nombre="mezcla" valor="no" elegido=${nuestra === 'no'} n=${T.nuevo.mezclaLista} d=${T.nuevo.mezclaListaD} onElegir=${setNuestra} /></div></div>`}
+    <${Btn} onClick=${agregar}>${T.nuevo.agregar}<//>
   <//>`;
 }
 

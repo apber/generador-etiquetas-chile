@@ -404,7 +404,7 @@ test('una infusión conocida sin datos: ingredientes por su nombre, por confirma
   await ir('/productos/jamaica');
   await pg.getByText('Los ingredientes se pusieron por el nombre del producto: «flor de Jamaica (Hibiscus sabdariffa)».').waitFor();
   const v = await pg.evaluate(() => window.__etiquetas.vistaPrevia('jamaica', {}));
-  assert.ok(v.html.includes('Hibiscus sabdariffa') && !v.html.includes('INFORMACIÓN NUTRICIONAL'));
+  assert.ok(v.html.includes('(<i>Hibiscus sabdariffa</i>)') && !v.html.includes('INFORMACIÓN NUTRICIONAL'));
   await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ jamaica: { n: 1, peso: 50, variante: {} } }));
   await ir('/imprimir/revisar');
   // Tiene lo principal: solo faltan líneas que se completan ahí mismo, también la preparación
@@ -449,6 +449,115 @@ test('ajustes de pantalla: botón del aviso centrado, «El proveedor no lo dice�
   await ir('/imprimir/receta/mix-cliente');
   await pg.getByRole('heading', { name: 'Receta de Mix del cliente' }).waitFor();
   assert.match(await pg.locator('#rec-agregar').evaluate((e) => getComputedStyle(e).backgroundPosition), /right 14px|calc\(100% - 14px\)/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+// ---- 23-12-2026 (decisiones-3 (71)) ----
+test('producto nuevo sin fotos: basta con el nombre; no repite uno que ya existe y se puede deshacer', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/productos');
+  await pg.getByRole('button', { name: 'Agregar producto' }).click();
+  await pg.getByRole('heading', { name: 'Fotos de la bolsa del proveedor' }).waitFor();
+  await pg.getByRole('button', { name: 'Agregar solo con el nombre' }).click();
+  const campo = pg.getByLabel('Nombre del producto'), boton = pg.getByRole('button', { name: 'Agregar producto' });
+  await boton.click();
+  await pg.getByRole('alert').getByText('Escribe el nombre.').waitFor();
+  await campo.fill('mani  tostado');
+  assert.equal(await pg.getByRole('alert').count(), 0);
+  await boton.click();
+  await pg.getByRole('alert').getByText('Ya hay un producto con ese nombre.').waitFor();
+  await pg.getByRole('button', { name: 'Abrir «Maní tostado»' }).waitFor();
+  // Dos toques seguidos: un solo producto
+  const antes = await pg.evaluate(() => window.__etiquetas.estado.products.size);
+  await campo.fill('Nueces pecanas');
+  await boton.dblclick();
+  await pg.getByRole('heading', { name: 'Nueces pecanas' }).waitFor();
+  await pg.getByText('Sin datos', { exact: true }).waitFor();
+  await pg.locator('.previa .etq-escala').waitFor();
+  assert.equal(await pg.evaluate(() => window.__etiquetas.estado.products.size), antes + 1);
+  const p = await ficha(pg, 'nueces-pecanas');
+  assert.deepEqual([p.status, p.type, p.description, p.presentations[0].net_weight_g], ['pending', 'simple', ['NUECES PECANAS'], 50]);
+  await pg.getByText('Producto agregado.').waitFor();
+  await pg.getByRole('button', { name: 'Deshacer' }).click();
+  await pg.getByRole('heading', { name: 'Productos' }).waitFor();
+  assert.equal(await pg.evaluate(() => window.__etiquetas.estado.products.size), antes);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('producto nuevo con nombre de mezcla: se pregunta quién la arma', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const agregar = async (nombre, opcion) => {
+    await ir('/nuevo/nombre');
+    await pg.getByLabel('Nombre del producto').fill(nombre);
+    if (opcion) await pg.getByRole('radio', { name: opcion }).check();
+    await pg.getByLabel('Nombre del producto').press('Enter');
+    await pg.getByRole('heading', { name: nombre }).waitFor();
+  };
+  await ir('/nuevo/nombre');
+  await pg.getByLabel('Nombre del producto').fill('Almendras peladas');
+  assert.equal(await pg.getByRole('radio').count(), 0);
+  await agregar('Mix tropical');   // lo común: la mezcla propia ya viene elegida
+  assert.equal((await ficha(pg, 'mix-tropical')).type, 'mix');
+  await pg.getByRole('button', { name: 'Armar la receta' }).click();
+  await pg.getByRole('heading', { name: 'Receta de Mix tropical' }).waitFor();
+  await agregar('Mezcla importada', /Viene lista del proveedor/);
+  assert.equal((await ficha(pg, 'mezcla-importada')).type, 'simple');
+  await pg.getByRole('button', { name: 'Sacar fotos de la bolsa' }).waitFor();
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('cambiar el nombre de una hierba: la especie y la descripción son las del nombre nuevo', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/nuevo/nombre');
+  await pg.getByLabel('Nombre del producto').fill('Menta');
+  await pg.getByRole('button', { name: 'Agregar producto' }).click();
+  await pg.getByText('«menta (Mentha sp.)»').waitFor();
+  await pg.getByRole('button', { name: 'Cambiar nombre' }).click();
+  await pg.getByLabel('Nombre del producto').fill('Chía');
+  await pg.getByRole('button', { name: 'Guardar el nombre' }).click();
+  await pg.getByRole('alert').getByText('Ya hay un producto con ese nombre.').waitFor();
+  await pg.getByLabel('Nombre del producto').fill('Boldo');
+  await pg.getByRole('button', { name: 'Guardar el nombre' }).click();
+  await pg.getByText('«boldo (Peumus boldus)»').waitFor();
+  assert.deepEqual((await ficha(pg, 'menta')).description, ['BOLDO']);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('nombre científico en cursiva: la etiqueta del dispositivo mide lo mismo que la del servidor', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const ingredientes = 'hojas de hibisco (hibiscus sabdariffa l.), menta piperita (Mentha x piperita), cola de caballo (Equisetum sp.), cáscara de naranja (Citrus sinensis), manzanilla (Matricaria recutita)';
+  await pg.evaluate((t) => { const p = structuredClone(window.__etiquetas.estado.products.get('hierba-demo')); p.composition.ingredients = t;
+    return window.__etiquetas.importar([{ ruta: 'products/hierba-demo.json', contenido: p }]); }, ingredientes);
+  const vista = () => pg.evaluate(() => window.__etiquetas.vistaPrevia('hierba-demo', { peso: 50, variante: {} }));
+  const local = await vista();
+  assert.equal(local.guardada, false);
+  assert.deepEqual([...local.html.matchAll(/<i>([^<]*)<\/i>/g)].map((m) => m[1]), ['Hibiscus sabdariffa', 'Mentha', 'piperita', 'Equisetum', 'Citrus sinensis', 'Matricaria recutita']);
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'hierba-demo': { n: 1, peso: 50, variante: {} } }));
+  await ir('/imprimir/revisar');
+  await guardada(pg, 'hierba-demo', { peso: 50, variante: {} });
+  const servidorV = await vista();
+  assert.equal([...servidorV.html.matchAll(/<i>/g)].length, 6);
+  for (const k of ['backLengthMm', 'variant']) assert.deepEqual(local.result[k], servidorV.result[k], k);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('eliminar y «Deshacer» enseguida: el archivo deja de estar por borrarse en OneDrive', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const bd = (f) => pg.evaluate(async (g) => { const { bd: b } = await import('/app/js/datos/bd.js'); return new Function('b', `return (${g})(b)`)(b); }, String(f));
+  await bd((b) => b.guardar('sesion', { prueba: true }));   // con la cuenta puesta, lo eliminado se borra también en OneDrive
+  await ir('/productos/chia/eliminar');
+  await pg.getByRole('button', { name: 'Eliminar producto' }).click();
+  await pg.getByText('Se eliminó «Chía».').waitFor();
+  assert.equal(await bd(async (b) => (await b.todos('borrado:')).length), 1);
+  await pg.getByRole('button', { name: 'Deshacer' }).click();
+  await pg.waitForFunction(() => window.__etiquetas.estado.products.has('chia'));
+  assert.equal(await bd(async (b) => (await b.todos('borrado:')).length), 0);
+  assert.equal(await bd(async (b) => (await b.leer('f:products/chia.json')).pendiente), true);
   assert.deepEqual(errores, []);
   await ctx.close();
 });

@@ -6,6 +6,7 @@
    armada en el teléfono mide igual que la del servidor (18-12-2026; Android no trae Arial) */
 @font-face{font-family:Montserrat;src:url(fonts/montserrat.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Roboto Condensed";src:url(fonts/roboto-condensed.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Roboto Condensed";src:url(fonts/roboto-condensed-italic.woff2) format("woff2");font-weight:400;font-style:italic}
 @font-face{font-family:Arial;src:url(fonts/arimo.woff2) format("woff2");font-weight:400 700}
 @font-face{font-family:Helvetica;src:url(fonts/arimo.woff2) format("woff2");font-weight:400 700}
 
@@ -211,6 +212,8 @@ body{background:#F8F3E8}
 .soltar{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 16px;border-radius:var(--r-grande);border:2px dashed var(--borde);background:var(--sup);text-align:center}
 .soltar.encima{border-color:var(--accion);background:var(--sup2)}
 .soltar .btn{width:auto;min-width:220px}
+/* Otra forma de hacer lo mismo, bajo la principal (23-12-2026): «¿No tienes la bolsa a mano?» */
+.otra-via{gap:12px;margin-top:12px;padding-top:20px;border-top:1.5px solid var(--borde)}
 
 .dato{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;padding:10px 0;border-top:1.5px solid var(--sup2)}
 .dato:first-child{border-top:0}

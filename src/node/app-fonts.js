@@ -8,5 +8,6 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'app', 'fo
 const b64 = (n) => readFileSync(join(dir, n)).toString('base64');
 
 export const appLabelFontsCss = () => labelFontsCssFrom({
-  montserrat: b64('montserrat.woff2'), robotoCondensed: b64('roboto-condensed.woff2'), arimo: b64('arimo.woff2'),
+  montserrat: b64('montserrat.woff2'), robotoCondensed: b64('roboto-condensed.woff2'),
+  robotoCondensedItalic: b64('roboto-condensed-italic.woff2'), arimo: b64('arimo.woff2'),
 });

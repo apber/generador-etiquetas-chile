@@ -33,6 +33,20 @@ export function workingRecord(p) {
   };
 }
 
+/**
+ * La ficha sin lo que la app puso por el nombre de la planta, si nadie lo confirmó (para cambiarle el nombre: con el
+ * nuevo, workingRecord vuelve a decidir). Lo que la persona escribió se conserva. Las demás fichas vuelven tal cual.
+ */
+export function withoutPlantGuess(p) {
+  if (!isPlantRecord(p) || p.field_states?.ingredients !== 'unconfirmed') return p;
+  const { source, name_as_ingredient, ...composition } = p.composition;
+  const { ingredients, ...field_states } = p.field_states;
+  const { nutrition_exempt, ...rest } = p;
+  // «Sin alérgenos» también lo puso la app: con otro nombre no se sabe
+  return { ...rest, status: 'pending', composition: { ...composition, ingredients: null, contains: composition.field_sources?.contains ? composition.contains : null },
+    sources: (p.sources ?? []).filter((s) => s.id !== PLANT_SOURCE), field_states };
+}
+
 const TYPED = ['ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage', 'usage_instructions'];
 /**
  * Al leer la bolsa de una ficha que ya existía: lo que la persona escribió en la app (o la planta reconocida por el

@@ -17,6 +17,7 @@ import { agregarAImprimir } from './imprimir.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 import { textoReceta } from './receta.js';
 import { nombreLinea } from './datos.js';
+import { limpio, conEseNombre, conOtroNombre } from '../nombres.js';
 
 const nombre = (id) => estado.products.get(id)?.product_name ?? id;
 const hoy = () => new Date().toISOString().slice(0, 10);
@@ -269,24 +270,41 @@ export function Eliminar({ id }) {
   <//>`;
 }
 
+/**
+ * Campo «Nombre del producto» (Cambiar nombre y Agregar solo con el nombre). error: null, { vacio } o { otro }: el
+ * producto que ya se llama así, con un botón para abrirlo. Intro guarda.
+ */
+export function CampoNombre({ valor, error, ejemplo, onCambio, onIntro }) {
+  return html`<div class="campo"><label for="nombre">${T.nombre.campo}</label>
+      <textarea id="nombre" rows="2" enterkeyhint="done" value=${valor} placeholder=${ejemplo} aria-describedby="nombre-ayuda" aria-invalid=${error ? 'true' : undefined}
+        onInput=${(e) => onCambio(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); onIntro(); } }}></textarea>
+      <span id="nombre-ayuda" class="ayuda">${T.nombre.ayuda}</span>
+      ${error && html`<span class="error" role="alert">${error.otro ? T.nombre.repetido : T.nombre.vacio}</span>`}</div>
+    ${error?.otro && html`<${Btn} tipo="secundario" onClick=${() => ir(`/productos/${error.otro.id}`)}>${T.nombre.abrir(error.otro.product_name)}<//>`}`;
+}
+/** Lo que impide usar un nombre: { vacio }, { otro } o null. */
+export function errorNombre(n, sinId = null) {
+  if (!n) return { vacio: true };
+  const otro = conEseNombre(n, estado.products, sinId);
+  return otro ? { otro } : null;
+}
+
 export function Nombre({ id }) {
   const p = estado.products.get(id);
   const [v, setV] = useState(p?.product_name ?? '');
-  const [err, setErr] = useState(false);
+  const [err, setErr] = useState(null);
   if (!p) return html`<${NoEsta} />`;
   const guardar = async () => {
-    const n = v.replace(/\s+/g, ' ').trim();
-    if (!n) { setErr(true); return; }
-    await guardarProducto({ ...p, product_name: n });
+    const n = limpio(v), mal = errorNombre(n, id);
+    if (mal) { setErr(mal); return; }
+    // La ficha como está guardada: los ingredientes que puso la app por el nombre de una planta se miran de nuevo
+    await guardarProducto(conOtroNombre((await leerArchivo(`products/${id}.json`)) ?? p, n));
     avisar(T.nombre.hecho);
     ir(`/productos/${id}`);
   };
   return html`<${Pantalla} sec="productos" titulo=${T.nombre.titulo}
     cab=${html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p.product_name} />`}>
-    <div class="campo"><label for="nombre">${T.nombre.campo}</label>
-      <textarea id="nombre" rows="2" aria-describedby="nombre-ayuda" onInput=${(e) => { setV(e.target.value); setErr(false); }}>${v}</textarea>
-      <span id="nombre-ayuda" class="ayuda">${T.nombre.ayuda}</span>
-      ${err && html`<span class="error" role="alert">${T.nombre.vacio}</span>`}</div>
+    <${CampoNombre} valor=${v} error=${err} onCambio=${(x) => { setV(x); setErr(null); }} onIntro=${guardar} />
     <${Btn} onClick=${guardar}>${T.nombre.guardar}<//>
   <//>`;
 }

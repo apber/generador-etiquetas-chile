@@ -66,10 +66,18 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   «Armar la receta» o «Completar», y el botón dice «Imprimir igual» (`faltaNorma` en `app/js/productos-info.js`). Si solo
   faltan líneas («Puede contener», «Origen», «Preparación» de una infusión), el aviso con «Completar» de siempre. Mientras
   no se sepa si lleva sellos, el eslogan es el que se permite con y sin sellos.
+- **Agregar un producto solo con su nombre (23-12-2026, 0.11.0-beta.8; `app/js/nombres.js`):** «Agregar producto» sigue
+  empezando por las fotos y, debajo, «¿No tienes la bolsa a mano?» lleva a una pantalla con un solo campo. El producto queda
+  «Sin datos», con el primer color libre, 50 g sin código y la descripción del frente igual al nombre; «Deshacer» lo quita.
+  Si ya hay uno con ese nombre (sin contar tildes ni mayúsculas) no crea otro: ofrece abrirlo. Si el nombre dice «mix»,
+  «mezcla» o «surtido», pregunta quién la arma: la propia es una mezcla (se completa con la receta) y la que viene lista, un
+  producto simple (con las fotos). «Cambiar nombre» usa el mismo campo y las mismas reglas; la descripción cambia con el
+  nombre si decía lo mismo, y los ingredientes que la app puso por el nombre de una hierba se vuelven a mirar con el nuevo.
 - **Hierbas, infusiones y especias conocidas (23-12-2026, `src/reference/plants.js`):** si un producto sin datos se llama
   como una de ellas (nombre común completo o nombre científico), INGREDIENTES lleva el nombre y la especie («flor de
   Jamaica (Hibiscus sabdariffa)»), «Por confirmar», y va sin tabla. «sp.» si en el comercio se vende más de una especie con
-  ese nombre. No se guarda nada hasta que la persona confirma o escribe algo (`src/working-record.js`). «Rellenar con datos
+  ese nombre; el nombre científico se imprime en cursiva (docs/plantilla.md). No se guarda nada hasta que la persona
+  confirma o escribe algo (`src/working-record.js`). «Rellenar con datos
   de internet» no busca una tabla para ellas: dice que la norma no la pide y ofrece «Dejarla sin tabla». Un producto nuevo
   leído con ese nombre queda sin tabla si sus ingredientes son solo plantas.
 - **Escribir los datos a mano (23-12-2026):** con más de 2 datos sin escribir, «Datos del producto» muestra un solo aviso

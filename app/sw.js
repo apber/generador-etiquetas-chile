@@ -6,7 +6,7 @@ self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './estilos.css', './textos.js', './entorno.js', './js/main.js',
     // Las letras de la etiqueta, desde el principio: la etiqueta de respaldo se arma sin internet (18-12-2026)
-    './fonts/montserrat.woff2', './fonts/roboto-condensed.woff2', './fonts/arimo.woff2']).catch(() => null)));
+    './fonts/montserrat.woff2', './fonts/roboto-condensed.woff2', './fonts/roboto-condensed-italic.woff2', './fonts/arimo.woff2']).catch(() => null)));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {

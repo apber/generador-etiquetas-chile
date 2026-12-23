@@ -50,6 +50,7 @@ function pantalla(r) {
   }
   if (a === 'nuevo') {
     if (!b) return html`<${Nuevo.Fotos} />`;
+    if (b === 'nombre') return html`<${Nuevo.SoloNombre} />`;
     if (b === 'lectura') return html`<${Nuevo.Lectura} key=${c} id=${c} />`;
   }
   // Códigos de barras y Colores del aro: en Productos desde el 14-12-2026 (antes en Ajustes; esas direcciones siguen)

@@ -12,7 +12,7 @@ export async function layoutLabel(root, cfg) {
   const PIC_TOP = 4;                     // the bird of the signature starts 4 px below the top of its box
 
   if (document.fonts) {
-    await Promise.all(["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", '800 8.5px Montserrat', '700 6.4px Montserrat']
+    await Promise.all(["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", "italic 400 6.2px 'Roboto Condensed'", '800 8.5px Montserrat', '700 6.4px Montserrat']
       .map((f) => document.fonts.load(f).catch(() => null)));
     await document.fonts.ready;
   }

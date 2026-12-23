@@ -139,7 +139,7 @@ export async function correctImages() {
   // The fonts are requested by name before waiting: fonts.ready alone only waits for loads already started, and
   // a label laid out with a stand-in font would wrap and place its text differently (seen once, 12-11-2026).
   if (document.fonts) {
-    await Promise.all(["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", '700 8px Montserrat', '800 8.5px Montserrat']
+    await Promise.all(["400 6.2px 'Roboto Condensed'", "700 6.2px 'Roboto Condensed'", "italic 400 6.2px 'Roboto Condensed'", '700 8px Montserrat', '800 8.5px Montserrat']
       .map((f) => document.fonts.load(f).catch(() => null)));
     await document.fonts.ready;
   }

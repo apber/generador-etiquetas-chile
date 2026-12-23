@@ -3,7 +3,8 @@
 // obligatorias de la tabla, origen) que no estén confirmados y todo lo dudoso no salen en la etiqueta (lectura-con-ia, 9 y 10).
 // Si el lector normal no está disponible (cuota, servicio ocupado), la lectura queda en espera y sigue sola.
 
-import { esDeInternet } from './buscar.js';
+import { esDeInternet, sinTildes } from './buscar.js';
+import { idLibre, descripcionDe, PRESENTACION } from './nombres.js';
 import { useEffect, useState } from '../vendor/preact-htm.js';
 import { readWithGemini, ReadingError, DEFAULT_MODEL, FALLBACK_MODEL } from '../../src/reading/gemini.js';
 import { transcriptionToDraft } from '../../src/reading/convert.js';
@@ -131,8 +132,6 @@ const esperar = (ms, signal) => new Promise((ok, mal) => {
 });
 
 // ---- De las lecturas al producto ----
-const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'producto';
-const sinTildes = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 /**
  * El producto sin datos, con datos de internet (14-12-2026) o con los ingredientes puestos por el nombre de la planta
  * (23-12-2026) con ese nombre (sin contar tildes ni mayúsculas), si hay uno: las fotos de la bolsa lo completan con los datos del proveedor.
@@ -140,24 +139,6 @@ const sinTildes = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(
 function porCompletarLlamado(nombre) {
   if (!nombre) return null;
   return [...estado.products.values()].find((p) => (p.status === 'pending' || esDeInternet(p) || isPlantRecord(p)) && p.type === 'simple' && sinTildes(p.product_name) === sinTildes(nombre)) ?? null;
-}
-
-function idLibre(nombre) {
-  const base = slug(nombre);
-  let id = base;
-  for (let i = 2; estado.products.has(id); i++) id = `${base}-${i}`;
-  return id;
-}
-/** Descripción del frente: el nombre en mayúsculas, en hasta 3 líneas. */
-export function descripcionDe(nombre) {
-  const palabras = nombre.toUpperCase().split(/\s+/).filter(Boolean);
-  const lineas = [];
-  for (const w of palabras) {
-    const u = lineas[lineas.length - 1];
-    if (u && (u + ' ' + w).length <= 18) lineas[lineas.length - 1] = `${u} ${w}`; else lineas.push(w);
-  }
-  if (lineas.length <= 3) return lineas;
-  return [lineas.slice(0, -2).join(' '), ...lineas.slice(-2)];
 }
 
 const ESTADO = { ok: 'confirmed', derived: 'confirmed', unverified: 'unconfirmed', doubtful: 'doubtful', mismatch: 'doubtful' };
@@ -211,13 +192,13 @@ async function aplicar(id) {
   const st = estados(rN, rR);
   // Lo que la usuaria ya confirmó o escribió en esta ficha se respeta
   const previos = anterior?.field_states ?? {};
-  const pid = anterior?.id ?? idLibre(nombre);
+  const pid = anterior?.id ?? idLibre(nombre, estado.products);
   const p = {
     format_version: 1, id: pid, type: 'simple', status: 'active',
     product_name: nombre, description: anterior?.description ?? descripcionDe(nombre),
     ...(anterior?.highlight ? { highlight: anterior.highlight } : {}),
     ring_color: anterior?.ring_color ?? primerLibre(),
-    presentations: anterior?.presentations ?? [{ net_weight_g: 50, container: 'small_pouch', barcode: null, barcode_source: null }],
+    presentations: anterior?.presentations ?? [{ ...PRESENTACION }],
     composition: { ...base.draft.composition },
     nutrition: { ...base.draft.nutrition, serving: base.draft.nutrition.serving ?? anterior?.nutrition?.serving ?? { g: 30, household_measure: '¼ taza', source: 'f1' } },
     sources: base.draft.sources,

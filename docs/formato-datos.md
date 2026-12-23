@@ -37,7 +37,7 @@ La ficha guarda **solo lo que se escribe o se lee del proveedor**. Todo lo deriv
 | `ring_color` | Color del aro (hexadecimal o `null`). La letra del aro (blanca o café oscuro) y el color de la descripción y del nombre del reverso salen de él: ver `src/ring-colors.js` |
 | `status` | `active` (se vende) / `inactive` (no se vende solo: componente) / `pending` («Sin datos»: solo nombre, descripción, color y presentaciones; desde el 23-12-2026 su etiqueta se puede imprimir con lo que haya, y con el primer dato escrito pasa a `active`) |
 | `presentations[]` | Presentaciones: `net_weight_g` (peso neto), `container` (envase), `barcode` (EAN-13 de esa presentación), `barcode_source` (`own` propio / `third_party` entregado por otra entidad) |
-| `composition.ingredients` | Ingredientes, en el orden del proveedor; alérgenos entre llaves `{maní}` (se imprimen en negrita) |
+| `composition.ingredients` | Ingredientes, en el orden del proveedor; alérgenos entre llaves `{maní}` (se imprimen en negrita). Un nombre científico conocido se imprime en cursiva, sin marcarlo |
 | `composition.name_as_ingredient` | Nombre como ingrediente (lo usan las mezclas) |
 | `composition.contains` | Contiene: ids del catálogo [`data/allergens.json`](../data/allergens.json); `null` = dato faltante, `[]` = no hay |
 | `composition.may_contain` | Puede contener: igual que `contains`; lo que está en `contains` se quita solo |

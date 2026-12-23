@@ -21,6 +21,7 @@ import { buscarReferencia } from './referencia.js';
 import { anotarPedido, listarPedidos, resolverPedido, PedidoMalo as PedidoMaloKv } from './pedidos.js';
 import montserrat from '../app/fonts/montserrat.woff2';
 import robotoCondensed from '../app/fonts/roboto-condensed.woff2';
+import robotoCondensedItalic from '../app/fonts/roboto-condensed-italic.woff2';
 import arimo from '../app/fonts/arimo.woff2';
 
 const TOKEN_URL = 'https://login.microsoftonline.com/consumers/oauth2/v2.0/token';
@@ -34,7 +35,8 @@ const b64 = (buf) => {
   return btoa(s);
 };
 let fontsCss = null;
-const letras = () => (fontsCss ??= labelFontsCssFrom({ montserrat: b64(montserrat), robotoCondensed: b64(robotoCondensed), arimo: b64(arimo) }));
+const letras = () => (fontsCss ??= labelFontsCssFrom({ montserrat: b64(montserrat), robotoCondensed: b64(robotoCondensed),
+  robotoCondensedItalic: b64(robotoCondensedItalic), arimo: b64(arimo) }));
 
 const lista = (s) => (s ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
 
