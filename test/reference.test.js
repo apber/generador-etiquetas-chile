@@ -116,11 +116,12 @@ test('recipe: the reference table of a component changes the table and never its
 test('a one-time recipe gives a label to a mix without one and the record does not change', () => {
   const p = { format_version: 1, id: 'mix-x', type: 'mix', status: 'pending', product_name: 'Mix X', description: ['MEZCLA'], presentations: [{ net_weight_g: 50, container: 'small_pouch' }] };
   const s = { ...store, products: new Map([...store.products, [p.id, p]]) };
-  assert.equal(appLabelData(s, p.id).incomplete, true);
+  assert.equal(appLabelData(s, p.id).nutrition, null);
   const receta = { components: [{ product: 'mani-tostado', g_per_100g: 50 }, { product: 'pasas-con-aceite', g_per_100g: 50 }] };
   const d = appLabelData(s, p.id, { receta, peso: 50 });
   assert.equal(d.incomplete, false);
   assert.equal(d.nutrition.serving.g, 30);
+  assert.ok(d.ingredients && !d.seals.unknown);
   assert.equal(s.products.get(p.id).status, 'pending');
   assert.equal(withRecipe(p, receta).status, 'active');
 });

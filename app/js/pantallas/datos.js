@@ -1,7 +1,7 @@
 // «Datos del producto» (ronda 2: «Ver los datos leídos», agrupado por estado), los editores de un dato y las fotos.
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
 import { T } from '../../textos.js';
-import { Cab, Btn, Nota, Info, Ico, Opcion, ir, avisar, fecha } from '../ui.js';
+import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, fecha } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, leerArchivo } from '../datos/almacen.js';
 import { avisos, noDice, avisoDeCampo } from '../productos-info.js';
@@ -10,6 +10,8 @@ import { codigoBase } from '../buscar.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 import { NUTRIENTS } from '../../../src/nutrients.js';
 import { NUTRIENT_LABELS } from '../../../src/i18n/es.js';
+import { splitTopLevel } from '../../../src/ingredients.js';
+import { addedFromIngredients, allergensInIngredients, containsIds } from '../../../src/reading/text.js';
 import { NoEsta } from './productos.js';
 import { Fotos as FotosNuevas } from './nuevo.js';
 
@@ -21,7 +23,8 @@ export function nombreCampo(k) {
     country_of_origin: T.datos.origen, storage: T.datos.conservacion }[k] ?? k}»`;
 }
 /** Nombre de una línea de la etiqueta («Origen», «Puede contener», «Contiene»). */
-export const nombreLinea = (campo) => ({ country_of_origin: T.datos.origen, may_contain: T.datos.puede, contains: T.datos.contiene }[campo] ?? campo);
+export const nombreLinea = (campo) => ({ country_of_origin: T.datos.origen, may_contain: T.datos.puede, contains: T.datos.contiene,
+  usage_instructions: T.datos.preparacion }[campo] ?? campo);
 const num = (v) => (v == null ? '—' : String(v).replace('.', ','));
 export const nombreAlergenos = (ids) => (ids ?? []).map((id) => estado.catalog.allergens.find((a) => a.id === id)?.name.es ?? id).join(', ');
 const sinLlaves = (s) => (s ?? '').replace(/[{}]/g, '');
@@ -55,7 +58,7 @@ function datosDe(p) {
 }
 
 /** Valor de una línea leída sin confirmar, en texto. */
-export const valorLinea = (p, campo) => (campo === 'country_of_origin' ? p.composition[campo] : nombreAlergenos(p.composition[campo]) || 'Nada');
+export const valorLinea = (p, campo) => (['country_of_origin', 'usage_instructions'].includes(campo) ? p.composition[campo] : nombreAlergenos(p.composition[campo]) || 'Nada');
 
 /** «El proveedor no lo dice»: queda anotado y deja de pedirse; la etiqueta sigue sin esa línea y se puede cambiar. */
 export async function proveedorNoDice(id, campo) {
@@ -64,7 +67,7 @@ export async function proveedorNoDice(id, campo) {
   const antes = p.confirmed_alerts;
   const ca = [...(antes ?? []).filter((x) => x.alert !== alert), { alert, decision: 'accepted', date: new Date().toISOString().slice(0, 10), note: 'El proveedor no lo informa (app)' }];
   await guardarProducto({ ...p, confirmed_alerts: ca });
-  avisar('Quedó anotado.', () => guardarProducto({ ...estado.products.get(id), confirmed_alerts: antes }));
+  avisar(T.datos.anotado, () => guardarProducto({ ...estado.products.get(id), confirmed_alerts: antes }));
 }
 export async function confirmarCampo(id, campo, texto) {
   const p = estado.products.get(id);
@@ -83,6 +86,9 @@ const campoDeAviso = (a) => {
     missing_serving: 'serving', missing_preparation: 'usage_instructions', exempt_other_ingredients: 'ingredients' }[base] ?? null;
 };
 
+/** Con más de estos datos sin escribir, van en una lista con un solo aviso (y no un aviso por cada uno). */
+const MAX_AVISOS_SUELTOS = 2;
+
 export function Datos({ id }) {
   useAlmacen();
   const p = estado.products.get(id);
@@ -91,13 +97,25 @@ export function Datos({ id }) {
   const lista = datosDe(p);
   const dudosos = lista.filter((d) => st[d.k] === 'doubtful');
   const porConf = lista.filter((d) => st[d.k] === 'unconfirmed');
-  const conf = lista.filter((d) => !d.fijo && st[d.k] !== 'doubtful' && st[d.k] !== 'unconfirmed');
-  const av = avisos(id);
-  const confirmar = (k, n) => confirmarCampo(id, k, n);
   const simple = p.type === 'simple';
+  const sinDatos = p.status === 'pending';
+  // Lo que falta (23-12-2026): todo en una ficha sin datos; si no, lo que piden los avisos
+  const todos = avisos(id);
+  const falta = (a) => codigoBase(a.code).startsWith('missing_') && EDITABLE.has(campoDeAviso(a));
+  const faltan = !simple ? [] : sinDatos ? lista.filter((d) => d.v === T.datos.nada && EDITABLE.has(d.k)).map((d) => d.k) : [...new Set(todos.filter(falta).map(campoDeAviso))];
+  const juntos = faltan.length > MAX_AVISOS_SUELTOS;
+  const av = todos.filter((a) => a.code !== 'pending' && !(juntos && falta(a)));
+  const conf = lista.filter((d) => !d.fijo && st[d.k] !== 'doubtful' && st[d.k] !== 'unconfirmed' && !(juntos && faltan.includes(d.k)));
+  const confirmar = (k, n) => confirmarCampo(id, k, n);
   const Dato = ({ d }) => html`<div class=${`dato${d.largo ? ' largo' : ''}`}><span>${d.n}</span><span class="v">${d.v}</span></div>`;
   return html`<${Pantalla} sec="productos" titulo=${T.datos.titulo}
     cab=${html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p.product_name} />`} fijo=${vieneDeImprimir() && html`<${IrAImprimir} />`}>
+    ${juntos && html`<div class="nota"><${Ico} n="alerta" /><span class="tx">${T.datos.faltanVarios(faltan.length)}</span>
+        <div class="fila-botones" style="flex-basis:100%"><${Btn} tipo="secundario" chico ico="camara" onClick=${() => ir(`/productos/${id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>
+          ${faltan.includes('energy_kcal') && html`<${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/internet`)}>${T.lista.rellenar}<//>`}</div></div>
+      <section class="grupo"><h2>${T.datos.escribirT}</h2><div class="tarjeta lista">${faltan.map((k, i) => html`<${Fila} key=${k} primera=${i === 0} n=${nombreEditor(k)}
+        onClick=${() => ir(`/productos/${id}/editar/${k}`)} />`)}</div></section>`}
+    ${sinDatos && !simple && html`<${Nota} accion=${T.lista.armarReceta} onAccion=${() => ir(`/productos/${id}/receta`)}>${T.lista.sinDatosMezcla}<//>`}
     ${av.map((a) => {
       const t = textoAviso(a);
       const campo = campoDeAviso(a);
@@ -118,8 +136,8 @@ export function Datos({ id }) {
       ${porConf.map((d) => html`<div class="tarjeta" key=${d.k}><${Dato} d=${d} />
         <div class="fila-botones"><${Btn} chico onClick=${() => confirmar(d.k, d.v)}>${T.datos.confirmar(d.v.length > 24 ? `${d.v.slice(0, 22)}…` : d.v)}<//>
         ${EDITABLE.has(d.k) && html`<${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/editar/${d.k}`)}>Cambiar<//>`}</div></div>`)}</section>`}
-    <details class="tarjeta" open=${!dudosos.length && !porConf.length}><summary><span>${T.datos.confirmados(conf.length)}</span><${Ico} n="sig" /></summary>
-      <div class="dentro">${conf.map((d) => html`<${Dato} key=${d.k} d=${d} />`)}</div></details>
+    ${conf.length > 0 && html`<details class="tarjeta" open=${!dudosos.length && !porConf.length && !juntos}><summary><span>${T.datos.confirmados(conf.length)}</span><${Ico} n="sig" /></summary>
+      <div class="dentro">${conf.map((d) => html`<${Dato} key=${d.k} d=${d} />`)}</div></details>`}
     ${p.sources?.length > 0 && html`<p class="chico">${T.datos.fuente}: ${[...new Set(p.sources.map((s) => s.from))].join(' · ')}</p>`}
   <//>`;
 }
@@ -137,6 +155,8 @@ export function Editar({ id, campo }) {
   return html`<${Pantalla} sec="productos" titulo=${nombreEditor(campo)}
     cab=${html`<${Cab} volver=${volver} etiquetaVolver="Volver a Datos del producto" donde=${p.product_name} />`}>
     <${EditorCampo} id=${id} campo=${campo} alGuardar=${volver} />
+    ${['may_contain', 'country_of_origin'].includes(campo) && p.type === 'simple' && p.composition?.[campo] == null && !noDice(id).includes(campo)
+      && html`<${Btn} tipo="secundario" ico="nodice" onClick=${async () => { await proveedorNoDice(id, campo); volver(); }}>${T.revisar.noDice}<//>`}
   <//>`;
 }
 
@@ -172,6 +192,7 @@ export function EditorCampo({ id, campo, alGuardar }) {
       return;
     }
     q.field_states = { ...(q.field_states ?? {}), [campo]: 'confirmed' };
+    if (q.status === 'pending') q.status = 'active';   // con su primer dato escrito deja de estar «Sin datos»
     if (esNutriente(campo)) {
       const x = Number(String(v).replace(',', '.'));
       if (!String(v).trim() || !Number.isFinite(x) || x < 0) { setErr('Escribe un número, por ejemplo 12,5.'); return; }
@@ -184,7 +205,7 @@ export function EditorCampo({ id, campo, alGuardar }) {
       q.composition[campo] = [...v];
     } else if (campo === 'ingredients') {
       if (!v.trim()) { setErr('Escribe los ingredientes.'); return; }
-      q.composition.ingredients = marcarAlergenos(v.trim(), q.composition.contains ?? []);
+      ingredientesEscritos(q, v.trim());
     } else {
       if (campo === 'country_of_origin' && !String(v).trim()) { setErr('Escribe el país, por ejemplo Chile.'); return; }
       if (campo === 'usage_instructions' && !String(v).trim()) { setErr(T.datos.preparacionFalta); return; }
@@ -226,6 +247,22 @@ export function EditorCampo({ id, campo, alGuardar }) {
 // Ejemplo dentro de la casilla y ayuda bajo ella (Origen: «Ej.: Argentina», 18-12-2026)
 const EJEMPLO = { country_of_origin: T.datos.origenEj, usage_instructions: T.datos.preparacionEj, ingredients: undefined };
 const AYUDA = { ingredients: 'Como en la bolsa. Los alérgenos de «Contiene» salen en negrita solos.', usage_instructions: T.datos.preparacionAyuda };
+
+/**
+ * Ingredientes escritos a mano (23-12-2026): además del texto, lo que se agregó (azúcar, grasa o sal: decide qué sellos
+ * se evalúan; antes quedaba el de los ingredientes anteriores) y, si «Contiene» estaba vacío, los alérgenos que
+ * nombran los ingredientes, «Por confirmar» (no salen en la etiqueta hasta que la persona los confirme).
+ */
+function ingredientesEscritos(q, texto) {
+  const c = q.composition;
+  const uno = splitTopLevel(texto).length === 1 && !texto.includes('(');   // la sal sola es el producto, no sal agregada
+  c.added = uno ? [] : addedFromIngredients(texto);
+  if (c.contains == null) {
+    const ids = containsIds(allergensInIngredients(texto, estado.catalog).map((h) => h.id));
+    if (ids.length) { c.contains = ids; q.field_states.contains = 'unconfirmed'; }
+  }
+  c.ingredients = marcarAlergenos(texto, c.contains ?? []);
+}
 
 /** Pone {…} en los alérgenos de «Contiene» que aparecen en el texto (para la negrita). */
 export function marcarAlergenos(texto, ids) {

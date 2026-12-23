@@ -19,6 +19,7 @@ function textoRevisar(it) {
   const L = T.lista;
   if (it.tipo === 'internet') return { texto: L.internet, accion: L.sacarFotos };
   if (it.tipo === 'sinDatos') return it.mezcla ? { texto: L.sinDatosMezcla, accion: L.armarReceta } : { texto: L.sinDatos, accion: L.sacarFotos };
+  if (it.tipo === 'planta') return { texto: L.planta(it.texto), accion: L.verDatos };
   if (it.tipo === 'pedido') return { texto: T.internet.pedido, accion: L.sacarFotos };
   if (it.tipo === 'noDice') return { texto: L.noDice(nombreLinea(it.campo)), accion: L.cambiar };
   if (it.tipo === 'leidos') return { texto: T.avisos.leidos(it.dudosos, it.porConfirmar), accion: L.verDatos };
@@ -50,11 +51,14 @@ function Buscador({ id, valor, onCambio, campo }) {
 
 const GRUPOS = ['conf', 'int', 'sin', 'ok'];
 
-/** Cuadro de Productos: cuántos tienen algo por revisar. No se toca: para ver solo algunos están los filtros. */
+/**
+ * Cuadro de Productos: cuántos tienen algo por revisar, uno por línea (23-12-2026). No se toca: para ver solo algunos
+ * están los filtros.
+ */
 function Resumen({ n }) {
   const partes = [n.conf && T.lista.porConfirmar(n.conf), n.int && T.lista.deInternet(n.int), n.sin && T.lista.sinDatosN(n.sin)].filter(Boolean);
   if (!partes.length) return html`<p class="chico">${T.lista.nadaRevisar}</p>`;
-  return html`<div class="resumen"><${Ico} n="excl" /><span class="tx">${partes.map((x, i) => html`<span class="parte" key=${x}>${x}${i < partes.length - 1 ? ' · ' : ''}</span> `)}</span></div>`;
+  return html`<div class="resumen"><${Ico} n="excl" /><ul class="tx">${partes.map((x) => html`<li key=${x}>${x}</li>`)}</ul></div>`;
 }
 
 /**

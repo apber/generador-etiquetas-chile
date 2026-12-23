@@ -1,6 +1,9 @@
 // Lo que la app necesita saber de cada producto: orden, si tiene algo por revisar y los avisos para la usuaria.
 import { estado, tienda } from './datos/almacen.js';
 import { buildLabelData } from '../../src/label-data.js';
+import { appLabelData } from '../../src/app-label.js';
+import { tableExemption } from '../../src/label-data.js';
+import { isPlantRecord } from '../../src/working-record.js';
 import { esDeInternet, codigoBase } from './buscar.js';
 
 // Avisos que no piden nada a la usuaria (criterio con las pymes): se ven en su lugar, sin la marca «Por revisar»
@@ -20,7 +23,7 @@ export function datosBase(id) {
 
 // Avisos de dato faltante que en realidad son un dato leído sin confirmar (se muestran como «Por confirmar» o «Dudoso»)
 const CAMPO_AVISO = { missing_contains: 'contains', missing_may_contain: 'may_contain', missing_origin: 'country_of_origin',
-  missing_ingredients: 'ingredients', missing_serving: 'serving' };
+  missing_ingredients: 'ingredients', missing_serving: 'serving', missing_preparation: 'usage_instructions' };
 const campoDe = (a) => (a.code.startsWith('missing_nutrient') ? a.params?.key : codigoBase(a.code) === 'seal_unknown' ? a.params?.nutrient : CAMPO_AVISO[a.code]);
 
 /** Avisos que piden revisar algo (no confirmados), sin los de datos leídos que se muestran por su estado. */
@@ -61,19 +64,21 @@ export const listaProductos = () => [...estado.products.values()]
   .filter((p) => p.type !== 'management_only' && p.status !== 'inactive').sort(orden);
 
 /** Líneas de la etiqueta que la usuaria puede completar al imprimir: campo de la ficha → aviso si falta. */
-const LINEAS = { contains: 'missing_contains', may_contain: 'missing_may_contain', country_of_origin: 'missing_origin' };
+const LINEAS = { contains: 'missing_contains', may_contain: 'missing_may_contain', country_of_origin: 'missing_origin', usage_instructions: 'missing_preparation' };
+/** Las líneas que se piden de una ficha: la preparación, solo en una infusión sin otros ingredientes. */
+const lineasDe = (p) => Object.keys(LINEAS).filter((c) => c !== 'usage_instructions' || tableExemption(p)?.kind === 'stimulant');
 const aceptado = (p, campo) => p.confirmed_alerts?.some((a) => a.alert === LINEAS[campo] && a.decision === 'accepted');
 /** «El proveedor no lo dice»: campos que la usuaria dejó sin dato a propósito (se puede cambiar; 16-12-2026). */
 export function noDice(id) {
   const p = estado.products.get(id);
-  return p?.type === 'simple' ? Object.keys(LINEAS).filter((c) => p.composition?.[c] == null && aceptado(p, c)) : [];
+  return p?.type === 'simple' ? lineasDe(p).filter((c) => p.composition?.[c] == null && aceptado(p, c)) : [];
 }
 export const avisoDeCampo = (campo) => LINEAS[campo];
 
 /** Líneas que no salen en la etiqueta de un producto simple: [{ campo, valor (leído sin confirmar) }]. */
 function lineasSinDato(p) {
   if (p?.type !== 'simple' || p.status === 'pending') return [];
-  return Object.keys(LINEAS).filter((c) => !aceptado(p, c)).map((c) => ({ campo: c, valor: p.composition?.[c] ?? null }))
+  return lineasDe(p).filter((c) => !aceptado(p, c)).map((c) => ({ campo: c, valor: p.composition?.[c] ?? null }))
     .filter(({ campo, valor }) => valor == null || ['unconfirmed', 'doubtful'].includes(p.field_states?.[campo]));
 }
 /** Ingredientes que usa una mezcla en este pedido: [{ id, table }]. */
@@ -85,6 +90,34 @@ export function faltaCompletar(it) {
   const p = estado.products.get(it.id);
   const ids = p?.type === 'mix' ? usados(p, it).map((c) => c.id) : [it.id];
   return ids.map((id) => ({ id, lineas: lineasSinDato(estado.products.get(id)) })).filter((x) => x.lineas.length);
+}
+/**
+ * Lo principal que pide la norma y la etiqueta de este pedido no lleva (23-12-2026, decisiones-3 (70) 4 B: la etiqueta
+ * se puede imprimir siempre). null si tiene ingredientes y su tabla completa (o no la necesita). Si no:
+ * { falta: ['ingredients' | 'table' | 'rows' | 'allergens' | 'may_contain' | 'origin' | 'preparation'], sellos (no se sabe
+ * si lleva), accion: 'fotos' | 'receta' | 'datos', id (de qué ficha) }. Todo va en un solo aviso, también las líneas
+ * que faltan (faltaCompletar), para no repetir.
+ */
+export function faltaNorma(it) {
+  const p = estado.products.get(it.id);
+  if (!p) return null;
+  let d;
+  try { d = appLabelData(tienda(), it.id, it); } catch { return null; }
+  const falta = [];
+  if (!d.ingredients) falta.push('ingredients');
+  if (!d.nutrition) { if (!d.tableExemption?.applies) falta.push('table'); }
+  else if (!d.nutrition.serving || d.nutrition.rows.some((r) => r.per100g == null)) falta.push('rows');
+  if (!falta.length) return null;
+  const mezcla = p.type === 'mix';
+  const fichas = (mezcla ? usados(p, it).map((c) => c.id) : [it.id]).map((id) => tienda().products.get(id));
+  const sin = (campo) => !fichas.length || fichas.some((x) => x?.composition?.[campo] == null && !(x && aceptado(x, campo)));
+  if (sin('contains')) falta.push('allergens'); else if (sin('may_contain')) falta.push('may_contain');
+  if (sin('country_of_origin')) falta.push('origin');
+  if (!mezcla && lineasDe(p).includes('usage_instructions') && sin('usage_instructions')) falta.push('preparation');
+  // Qué abrir: la receta de una mezcla que no la tiene; la ficha que no tiene datos (fotos) o la que tiene algo suelto
+  if (mezcla && !fichas.length) return { falta, sellos: true, accion: 'receta', id: it.id };
+  const mala = fichas.find((x) => !x || x.status === 'pending') ?? fichas.find((x) => !x.composition?.ingredients || !Object.keys(x.nutrition?.per_100g ?? {}).length) ?? fichas[0];
+  return { falta, sellos: Boolean(d.seals.unknown), accion: mala?.status === 'pending' ? 'fotos' : 'datos', id: mala?.id ?? it.id };
 }
 /** ¿La etiqueta de este pedido lleva una tabla de internet (la del producto o la de un ingrediente)? */
 export function conInternet(it) {
@@ -102,6 +135,9 @@ export function fotosParaInternet(it) {
   if (p?.type !== 'mix') return esDeInternet(p) ? it.id : null;
   return usados(p, it).find((c) => esDeInternet(estado.products.get(c.id)))?.id ?? null;
 }
+
+/** ¿Sus ingredientes son los que puso la app por el nombre de la planta y todavía no se confirman? */
+export const dePlanta = (p) => isPlantRecord(p) && p.field_states?.ingredients === 'unconfirmed' && Object.values(p.field_states).filter((s) => s !== 'confirmed').length === 1;
 
 /** Grupo de un producto para el resumen y los filtros: 'sin' datos, 'int'ernet, por 'conf'irmar u 'ok'. */
 export function grupoDe(p) {
@@ -121,12 +157,14 @@ export function porRevisarDe(id) {
   const internet = `/productos/${id}/internet`;
   if (p.status === 'pending') {
     if (p.type === 'mix') return [{ tipo: 'sinDatos', mezcla: true, ruta: `/productos/${id}/receta` }];
-    return [estado.pedidos.has(id) ? { tipo: 'pedido', ruta: fotos } : { tipo: 'sinDatos', ruta: fotos, internet }];
+    return [estado.pedidos.has(id) ? { tipo: 'pedido', ruta: fotos } : { tipo: 'sinDatos', ruta: fotos, ...(p.nutrition_exempt ? {} : { internet }) }];
   }
   const out = [];
   if (esDeInternet(p)) out.push({ tipo: 'internet', ruta: fotos });
   const e = estadosPendientes(id);
-  if (e.dudosos.length || e.porConfirmar.length) out.push({ tipo: 'leidos', dudosos: e.dudosos.length, porConfirmar: e.porConfirmar.length, ruta: `/productos/${id}/datos` });
+  // Una hierba, infusión o especia que la app reconoció por su nombre: los ingredientes esperan un vistazo (23-12-2026)
+  if (dePlanta(p)) out.push({ tipo: 'planta', texto: p.composition.ingredients, ruta: `/productos/${id}/datos` });
+  else if (e.dudosos.length || e.porConfirmar.length) out.push({ tipo: 'leidos', dudosos: e.dudosos.length, porConfirmar: e.porConfirmar.length, ruta: `/productos/${id}/datos` });
   else {
     const a = avisos(id)[0];
     const comp = a?.params?.component;   // en una mezcla, el dato se completa en el ingrediente

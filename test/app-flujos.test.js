@@ -340,3 +340,115 @@ test('letras de la etiqueta: las del servidor (Arimo), nunca las del dispositivo
   assert.doesNotMatch(css, /local\(/);
   assert.match(readFileSync(`${raiz}app/sw.js`, 'utf8'), /fonts\/arimo\.woff2/);
 });
+
+// ---- 23-12-2026 (decisiones-3 (70)) ----
+test('sin datos: se elige, se revisa con un solo aviso y se imprime igual; el servidor hace la etiqueta sin tabla', { skip, timeout: 90_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await pg.getByLabel('Buscar producto').fill('fantas');
+  await pg.getByRole('button', { name: 'Una etiqueta más de Té de fantasía' }).click();
+  await ir('/imprimir/revisar');
+  await pg.getByText('La etiqueta de Té de fantasía no cumple la norma: faltan los ingredientes, la tabla nutricional, los alérgenos y el origen. Tampoco se sabe si lleva sellos «ALTO EN».').waitFor();
+  assert.equal(await pg.locator('.nota').count(), 1);
+  await guardada(pg, 'fantasia', { peso: 100, variante: {} });
+  const boton = pg.getByRole('button', { name: /^Imprimir igual/ });
+  await pg.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('Imprimir igual') && !b.getAttribute('aria-disabled')));
+  assert.equal(await pg.getByText(/puede verse un poco distinta/).count(), 0);
+  await boton.click();
+  await pg.getByRole('heading', { name: /teléfono/ }).waitFor();
+  // Con todos sus datos, el botón es el de siempre
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mani-tostado': { n: 1, peso: 100, variante: {} } }));
+  await ir('/imprimir/revisar');
+  await pg.getByRole('button', { name: /^Imprimir desde el teléfono/ }).waitFor();
+  // Una mezcla sin receta ofrece armarla
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mix-cliente': { n: 1, peso: 100, variante: {} } }));
+  await pg.getByRole('button', { name: 'Armar la receta' }).click();
+  await pg.getByRole('heading', { name: 'Receta de Mix del cliente' }).waitFor();
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('la ficha sin datos es la de siempre; los datos se escriben a mano y dejan de faltar', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/productos/fantasia');
+  await pg.getByText('La etiqueta se puede imprimir, pero sale sin ingredientes').waitFor();
+  await pg.locator('.previa .etq-escala').waitFor();
+  await pg.getByRole('button', { name: /Qué lleva la etiqueta/ }).click();
+  await pg.getByText('Todavía no se sabe si lleva sellos').waitFor();
+  await ir('/productos/fantasia/datos');
+  await pg.getByText('Faltan 11 datos. Mientras tanto, la etiqueta sale sin ellos.').waitFor();
+  await pg.getByRole('button', { name: 'Ingredientes', exact: true }).click();
+  await pg.locator('textarea#t').fill('Papaya, azúcar, maní, sorbato de potasio');
+  await pg.getByRole('button', { name: 'Guardar' }).click();
+  // Lo agregado decide los sellos y los alérgenos que nombran los ingredientes quedan por confirmar
+  await pg.getByText('Por confirmar', { exact: true }).waitFor();
+  let p = await ficha(pg, 'fantasia');
+  assert.equal(p.status, 'active');
+  assert.deepEqual(p.composition.added, [{ nutrient: 'sugar', ingredient: 'azúcar' }]);
+  assert.deepEqual([p.composition.contains, p.field_states.contains], [['peanut'], 'unconfirmed']);
+  assert.equal(p.composition.ingredients, 'Papaya, azúcar, {maní}, sorbato de potasio');
+  await pg.getByRole('button', { name: /^Confirmar «/ }).click();
+  // El origen, desde su editor: «El proveedor no lo dice»
+  await pg.getByRole('button', { name: 'Origen', exact: true }).click();
+  await pg.getByRole('button', { name: 'El proveedor no lo dice' }).click();
+  await pg.getByText('El proveedor no dice «Origen»').waitFor();
+  p = await ficha(pg, 'fantasia');
+  assert.equal(p.field_states.contains, 'confirmed');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('una infusión conocida sin datos: ingredientes por su nombre, por confirmar, y la etiqueta sin tabla', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await pg.evaluate(() => window.__etiquetas.importar([{ ruta: 'products/jamaica.json', contenido: { format_version: 1, id: 'jamaica', type: 'simple', status: 'pending',
+    product_name: 'Flor de Jamaica', description: ['FLOR DE JAMAICA'], presentations: [{ net_weight_g: 50, container: 'small_pouch', barcode: null, barcode_source: null }] } }]));
+  await ir('/productos/jamaica');
+  await pg.getByText('Los ingredientes se pusieron por el nombre del producto: «flor de Jamaica (Hibiscus sabdariffa)».').waitFor();
+  const v = await pg.evaluate(() => window.__etiquetas.vistaPrevia('jamaica', {}));
+  assert.ok(v.html.includes('Hibiscus sabdariffa') && !v.html.includes('INFORMACIÓN NUTRICIONAL'));
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ jamaica: { n: 1, peso: 50, variante: {} } }));
+  await ir('/imprimir/revisar');
+  // Tiene lo principal: solo faltan líneas que se completan ahí mismo, también la preparación
+  await pg.getByText('Flor de Jamaica sale sin las líneas «Puede contener», «Origen» y «Preparación».').waitFor();
+  await pg.getByRole('button', { name: /^Imprimir desde el teléfono/ }).waitFor();
+  await guardada(pg, 'jamaica', { peso: 50, variante: {} });
+  await ir('/productos/jamaica/datos');
+  await pg.getByRole('button', { name: /^Confirmar «flor de Jamaica/ }).click();
+  await pg.getByText('quedó confirmado').waitFor();
+  assert.equal((await ficha(pg, 'jamaica')).field_states.ingredients, 'confirmed');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('ajustes de pantalla: botón del aviso centrado, «El proveedor no lo dice» en dos líneas, flecha hacia adentro y resumen por líneas', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ir('/productos/chia/internet');
+  await pg.getByRole('button', { name: 'Usar estos datos' }).click();
+  await pg.getByText('Chía ya tiene sus datos.').waitFor();
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ chia: { n: 1, peso: 100, variante: {} } }));
+  await ir('/imprimir/revisar');
+  const foto = pg.locator('.nota .pastilla', { hasText: 'Sacar fotos de la bolsa' });
+  await foto.waitFor();
+  const [b, nota] = [await caja(foto), await caja(pg.locator('.nota', { hasText: 'Sacar fotos de la bolsa' }))];
+  assert.ok(Math.abs((b.x + b.width / 2) - (nota.x + nota.width / 2)) < 2, 'centrado');
+  await ir('/productos/mani-sin-origen/datos');
+  const nodice = pg.getByRole('button', { name: 'El proveedor no lo dice' });
+  await nodice.waitFor();
+  const lineas = await nodice.evaluate((e) => { const r = document.createRange(); r.selectNodeContents([...e.childNodes].find((x) => x.nodeType === 3)); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+  assert.equal(lineas, 2);
+  await ir('/productos');
+  const filas = pg.locator('.resumen li');
+  assert.ok(await filas.count() >= 2);
+  assert.ok(!(await pg.locator('.resumen').textContent()).includes('·'));
+  assert.equal(await filas.first().evaluate((e) => getComputedStyle(e, '::before').content), '"•"');
+  // La receta sigue en una fila: los gramos y la tabla, con la flecha 14 px hacia adentro
+  await pg.evaluate(async () => { const p = structuredClone(window.__etiquetas.estado.products.get('mani-tostado')); await window.__etiquetas.importar([{ ruta: 'products/mani-tostado.json', contenido: { ...p, nutrition_reference: { nutrition: p.nutrition, sources: [] } } }]); });
+  await ir('/imprimir/receta/mezcla-demo');
+  const tabla = pg.locator('.rec-fila', { hasText: 'Maní tostado' });
+  const [g, s] = [await caja(tabla.locator('.rec-g')), await caja(tabla.locator('select'))];
+  assert.ok(Math.abs((g.y + g.height / 2) - (s.y + s.height / 2)) < 2, 'en la misma fila');
+  await ir('/imprimir/receta/mix-cliente');
+  await pg.getByRole('heading', { name: 'Receta de Mix del cliente' }).waitFor();
+  assert.match(await pg.locator('#rec-agregar').evaluate((e) => getComputedStyle(e).backgroundPosition), /right 14px|calc\(100% - 14px\)/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});

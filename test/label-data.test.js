@@ -104,12 +104,14 @@ test('mix: origin given for a component (recipe or print time) replaces its reco
   assert.equal(build(noOrigin, 'mezcla-demo', { origin: { 'pasas-con-aceite': 'Chile' } }).origin.text, 'Chile');
 });
 
-test('mix: a variant must be a listed alternative, and a missing record stops the mix', () => {
+test('mix: a variant must be a listed alternative; without the record of an ingredient, it prints without table or ingredients', () => {
   const store = withProduct(demo(), 'mezcla-demo', (p) => { p.recipe.components[1].alternatives = ['pasas-morenas']; return p; });
   assert.throws(() => build(store, 'mezcla-demo', { variant: { 'pasas-con-aceite': 'otra' } }));
   const d = build(store, 'mezcla-demo', { variant: { 'pasas-con-aceite': 'pasas-morenas' } });
-  assert.equal(d.incomplete, true);
+  assert.equal(d.incomplete, false);
   assert.deepEqual(d.blocking.review, ['missing_component:pasas-morenas']);
+  assert.deepEqual([d.nutrition, d.ingredients, d.seals.unknown], [null, null, true]);
+  assert.ok(d.contains.ids.includes('peanut'));   // the known allergens still print
 });
 
 test('net weight can be given at print time', () => {
@@ -233,7 +235,9 @@ test('an exempt product with other ingredients needs the table; an infusion with
   const a = d.alerts.find((x) => x.code === 'exempt_other_ingredients');
   assert.equal(a.print, 'review');
   assert.deepEqual(a.params.words, ['aroma']);
-  assert.ok(d.nutrition && codes(d).includes('missing_serving'));
+  // Without values there is no table to print, but it is asked for
+  assert.equal(d.nutrition, null);
+  assert.ok(codes(d).includes('missing_serving') && codes(d).includes('missing_nutrient:energy_kcal'));
   const s = build(infusion(demo(), (p) => { p.composition.usage_instructions = null; return p; }), 'mani-tostado');
   assert.equal(s.alerts.find((x) => x.code === 'missing_preparation').print, 'ask');
   // A spice does not need a preparation
@@ -264,4 +268,51 @@ test('health uses, «sin azúcar añadida» and chocolate without cocoa butter a
   }), 'mani-tostado');
   assert.equal(choco(1).alerts.find((x) => x.code === 'chocolate_no_cocoa_butter').print, 'ask');
   assert.ok(!codes(choco(4)).includes('chocolate_no_cocoa_butter'));   // datos de internet: no
+});
+
+// ---- La etiqueta se puede imprimir siempre (23-12-2026, decisiones-3 (70) 4 B) ----
+const sinDatos = (store, id, product_name, x = {}) => {
+  const p = { format_version: 1, id, type: 'simple', status: 'pending', product_name, description: [product_name.toUpperCase()], ring_color: '#2B7D35',
+    presentations: [{ net_weight_g: 50, container: 'small_pouch', barcode: null }], ...x };
+  return { ...store, products: new Map([...store.products, [id, p]]) };
+};
+
+test('a record without data prints with what there is, one alert says it and the slogan is the one allowed with seals', () => {
+  const store = sinDatos(demo(), 'x', 'Producto de fantasía');
+  const d = build(store, 'x');
+  assert.equal(d.incomplete, false);
+  assert.deepEqual([d.nutrition, d.ingredients, d.contains.text, d.mayContain.text, d.origin.text], [null, null, null, null, null]);
+  assert.equal(d.front.netWeight.text, '50 g');
+  assert.deepEqual(codes(d).sort(), ['missing_barcode', 'pending']);
+  assert.equal(d.front.slogan, store.company.slogan.with_seals);
+  assert.equal(d.seals.unknown, true);
+  assert.equal(store.products.get('x').composition, undefined);   // the record is not touched
+  // The labels that already had their data keep exactly the same data
+  assert.ok(!('unknown' in build(demo(), 'mani-tostado').seals));
+});
+
+test('a known herb or spice without data gets its ingredients from its name and goes without table', () => {
+  const store = sinDatos(demo(), 'x', 'Flor de Jamaica');
+  const d = build(store, 'x');
+  assert.equal(d.ingredients.plain, 'flor de Jamaica (Hibiscus sabdariffa)');
+  assert.deepEqual(d.tableExemption, { kind: 'stimulant', applies: true, voluntary: false });
+  assert.equal(d.nutrition, null);
+  assert.equal(d.front.slogan, store.company.slogan.no_seals);
+  assert.ok(codes(d).includes('missing_preparation') && codes(d).includes('missing_origin') && !codes(d).includes('pending'));
+});
+
+test('a mix without its recipe, or with an ingredient without data, prints without a partial table', () => {
+  const mix = build(sinDatos(demo(), 'x', 'Mix del cliente', { type: 'mix' }), 'x');
+  assert.deepEqual([mix.incomplete, mix.nutrition, mix.ingredients, mix.seals.unknown], [false, null, null, true]);
+  let store = sinDatos(demo(), 'sin', 'Producto de fantasía');
+  store = withProduct(store, 'mezcla-demo', (p) => { p.recipe.components[1] = { ...p.recipe.components[1], product: 'sin' }; return p; });
+  const d = build(store, 'mezcla-demo');
+  assert.deepEqual([d.nutrition, d.ingredients], [null, null]);
+  assert.ok(codes(d).includes('sin/pending'));
+  assert.ok(!codes(d).some((c) => c.startsWith('missing_nutrient')), codes(d).join());
+});
+
+test('a table without a serving never repeats the values of 100 g as those of a serving', () => {
+  const d = build(withProduct(demo(), 'mani-tostado', (p) => { p.nutrition.serving = null; return p; }), 'mani-tostado');
+  assert.ok(d.nutrition.rows.every((r) => r.per100g && r.perServing === null));
 });

@@ -14,6 +14,8 @@ import { NUTRIENTS } from '../../src/nutrients.js';
 import { bd } from './datos/bd.js';
 import { estado, guardarProducto, escribir, leerArchivo, quitarPedido } from './datos/almacen.js';
 import { keepReferenceTable } from '../../src/reference/record.js';
+import { findPlant } from '../../src/reference/plants.js';
+import { isPlantRecord, keepTyped } from '../../src/working-record.js';
 import { api } from './api.js';
 import { primerLibre } from './colores.js';
 
@@ -132,12 +134,12 @@ const esperar = (ms, signal) => new Promise((ok, mal) => {
 const slug = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'producto';
 const sinTildes = (x) => String(x ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 /**
- * El producto «Por completar» o con datos de internet (14-12-2026) con ese nombre (sin contar tildes ni mayúsculas),
- * si hay uno: las fotos de la bolsa lo completan con los datos del proveedor.
+ * El producto sin datos, con datos de internet (14-12-2026) o con los ingredientes puestos por el nombre de la planta
+ * (23-12-2026) con ese nombre (sin contar tildes ni mayúsculas), si hay uno: las fotos de la bolsa lo completan con los datos del proveedor.
  */
 function porCompletarLlamado(nombre) {
   if (!nombre) return null;
-  return [...estado.products.values()].find((p) => (p.status === 'pending' || esDeInternet(p)) && p.type === 'simple' && sinTildes(p.product_name) === sinTildes(nombre)) ?? null;
+  return [...estado.products.values()].find((p) => (p.status === 'pending' || esDeInternet(p) || isPlantRecord(p)) && p.type === 'simple' && sinTildes(p.product_name) === sinTildes(nombre)) ?? null;
 }
 
 function idLibre(nombre) {
@@ -224,7 +226,8 @@ async function aplicar(id) {
     ...(anterior?.confirmed_alerts ? { confirmed_alerts: anterior.confirmed_alerts } : {}),
     ...(anterior?.label_parts ? { label_parts: anterior.label_parts } : {}),
     // Infusión o especia sin tabla (18-12-2026): sigue siéndolo con los datos de la bolsa
-    ...(anterior?.nutrition_exempt ? { nutrition_exempt: anterior.nutrition_exempt } : {}),
+    // y una hierba o especia conocida se reconoce por el nombre (23-12-2026); si la bolsa dice otros ingredientes, la app lo avisa
+    ...(anterior?.nutrition_exempt || (!anterior && findPlant(nombre)) ? { nutrition_exempt: anterior?.nutrition_exempt ?? findPlant(nombre).kind } : {}),
     ...(anterior?.last_print ? { last_print: anterior.last_print } : {}),
     // La tabla de internet que tenía queda guardada: se puede elegir en la receta de una mezcla (16-12-2026)
     ...(keepReferenceTable(anterior) ? { nutrition_reference: keepReferenceTable(anterior) } : {}),
@@ -239,6 +242,7 @@ async function aplicar(id) {
       else if (k in (anterior.composition ?? {})) p.composition[k] = anterior.composition[k];
     }
   }
+  keepTyped(p, anterior);
   if (!p.nutrition.serving.household_measure) p.nutrition.serving.household_measure = null;
   await guardarProducto(p);
   await quitarPedido(pid);

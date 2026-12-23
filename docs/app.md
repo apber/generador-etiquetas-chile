@@ -45,8 +45,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   tildes ni mayúsculas y por cualquier parte del nombre: `app/js/buscar.js`). Si un producto tiene algo por revisar, su
   fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: datos de
   internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
-  «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez), un cuadro con el resumen («2 con
-  datos por confirmar · 20 con datos de internet · 9 sin datos») y, junto al buscador, **«Filtros»** (16-12-2026): se
+  «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez), un cuadro con el resumen, uno por
+  línea («2 con datos por confirmar», «20 con datos de internet», «9 sin datos»; no se toca) y, junto al buscador, **«Filtros»** (16-12-2026): se
   abre bajo el buscador; con un filtro puesto el botón queda relleno y suma una ✕ que lo quita. La pestaña Productos ya
   no lleva número. En Imprimir, cada fila lleva su peso («100 g ▾») a la izquierda de − y +.
 - **18-12-2026 (0.11.0-beta.6):** «Filtros ✕» también en Imprimir; «Ir a imprimir» (y «Volver») vuelve a la pantalla
@@ -58,6 +58,24 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   «[Producto] usa datos de internet, que pueden no ser los de tu proveedor.» con «Sacar fotos de la bolsa». Las letras de
   la etiqueta en la app son los mismos archivos del servidor (Arial y Helvetica = Arimo, sin `local()`), guardados desde
   el principio para usarlos sin internet.
+- **La etiqueta se puede imprimir siempre (23-12-2026, 0.11.0-beta.7):** un producto sin datos, una mezcla sin receta o con
+  un ingrediente sin datos también se elige, se revisa y se imprime: la etiqueta sale con lo que haya y las partes sin
+  dato no se imprimen (tampoco una tabla vacía ni una lista de ingredientes a medias). En Revisar, **un solo aviso** por
+  etiqueta a la que le falta algo principal (ingredientes, tabla o datos de la tabla): «La etiqueta de X no cumple la
+  norma: faltan los ingredientes, la tabla nutricional, los alérgenos y el origen.», con «Sacar fotos de la bolsa»,
+  «Armar la receta» o «Completar», y el botón dice «Imprimir igual» (`faltaNorma` en `app/js/productos-info.js`). Si solo
+  faltan líneas («Puede contener», «Origen», «Preparación» de una infusión), el aviso con «Completar» de siempre. Mientras
+  no se sepa si lleva sellos, el eslogan es el que se permite con y sin sellos.
+- **Hierbas, infusiones y especias conocidas (23-12-2026, `src/reference/plants.js`):** si un producto sin datos se llama
+  como una de ellas (nombre común completo o nombre científico), INGREDIENTES lleva el nombre y la especie («flor de
+  Jamaica (Hibiscus sabdariffa)»), «Por confirmar», y va sin tabla. «sp.» si en el comercio se vende más de una especie con
+  ese nombre. No se guarda nada hasta que la persona confirma o escribe algo (`src/working-record.js`). «Rellenar con datos
+  de internet» no busca una tabla para ellas: dice que la norma no la pide y ofrece «Dejarla sin tabla». Un producto nuevo
+  leído con ese nombre queda sin tabla si sus ingredientes son solo plantas.
+- **Escribir los datos a mano (23-12-2026):** con más de 2 datos sin escribir, «Datos del producto» muestra un solo aviso
+  («Faltan 11 datos») y la lista para escribirlos uno por uno. Al escribir los ingredientes se vuelve a calcular lo
+  agregado (azúcar, grasa, sal), que decide los sellos, y los alérgenos que nombran quedan «Por confirmar» en «Contiene»
+  si estaba vacío. Si después se leen fotos de la bolsa, lo escrito que la bolsa no dice se conserva.
 - **Pedidos de la empresa (solo dev, 18-12-2026, `app/js/pedidos-dev.js`, `worker/pedidos.js`):** «Pedir que lo
   completen» además anota el pedido en el servidor (Cloudflare KV, enlace `PEDIDOS`, el mismo espacio en las dos copias);
   la app dev (y la local) lo pregunta al abrir y muestra «Pedidos de <marca> (N)» en Imprimir, con «Resuelto». Producción
@@ -69,7 +87,7 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   aparece «sin azúcar añadida» (la app nunca la escribe) y, con los ingredientes de la bolsa (no con datos de internet),
   si algo se llama chocolate sin «manteca de cacao».
 - **«El proveedor no lo dice»:** el producto conserva ⚠ con «Cambiar» en la lista y en la ficha, sin sumar al resumen.
-- **Completar al imprimir (16-12-2026):** si a una etiqueta le falta «Contiene», «Puede contener» u «Origen», Revisar lo
+- **Completar al imprimir (16-12-2026):** si a una etiqueta le falta «Contiene», «Puede contener», «Origen» o la «Preparación» de una infusión, Revisar lo
   resuelve en la misma pantalla con «Completar»; y quien llega a un producto desde Imprimir ve «Ir a imprimir»
   (`app/js/vuelta.js`).
 - **Datos de internet:** una ficha cuya tabla viene de una fuente de nivel 3 o 4 (USDA u otra marca; se reconoce por la
@@ -122,8 +140,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   o si ninguna letra se lee, y cuántas etiquetas ya se imprimieron con el color anterior; plegados, los colores que ya
   usan otros productos. Un producto nuevo recibe el
   primer color libre. Reglas de la letra y del texto en color: `src/ring-colors.js`.
-- **Productos sin datos** (`status: "pending"`): en la lista con «Sin datos» y ⚠ «Revisar» (en Imprimir, sin − ni +);
-  su ficha ofrece «Sacar fotos de la bolsa» y, al leerlas, el producto se completa con su nombre, color y presentación.
+- **Productos sin datos** (`status: "pending"`): en la lista con ⚠ «Revisar»; se imprimen como los demás (ver «La
+  etiqueta se puede imprimir siempre»); su ficha dice «Sin datos» y ofrece «Sacar fotos de la bolsa» y, al leerlas, el producto se completa con su nombre, color y presentación.
   Un producto nuevo cuyo nombre leído coincide con uno sin datos o con datos de internet lo completa en vez de crear otro.
 - **Lectura de fotos:** siempre con los dos lectores (`app/js/lectura.js`): lo que coincide queda confirmado, lo que
   difiere queda «Dudoso» y lo leído por uno solo, «Por confirmar». Los datos críticos (alérgenos, filas obligatorias de

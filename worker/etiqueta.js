@@ -8,7 +8,8 @@ export class PedidoMalo extends Error {}
 /** Del cuerpo del pedido a lo que necesita renderLabelPdf. */
 export function prepararEtiqueta(cuerpo) {
   const { labelData, company, assets } = cuerpo ?? {};
-  if (!labelData?.front || !labelData?.nutrition || !company) throw new PedidoMalo('Faltan los datos de la etiqueta.');
+  // Sin tabla (nutrition: null) también es una etiqueta: una infusión exenta o un producto que todavía no tiene sus datos
+  if (!labelData?.front || !labelData?.packer || !company) throw new PedidoMalo('Faltan los datos de la etiqueta.');
   if (labelData.incomplete) throw new PedidoMalo('La etiqueta está incompleta.');
   const img = (u) => {
     if (u == null) return undefined;

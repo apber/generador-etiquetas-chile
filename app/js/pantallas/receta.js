@@ -37,7 +37,7 @@ function Editor({ receta, botones }) {
   const pct = aPorcentaje(filas.map((f) => leerNum(f.g)));
   const cambiar = (id, x) => { setFilas(filas.map((f) => (f.product === id ? { ...f, ...x } : f))); setError(null); };
   const puestos = new Set(filas.map((f) => f.product));
-  const opciones = [...estado.products.values()].filter((p) => p.type === 'simple' && p.status !== 'pending' && !puestos.has(p.id))
+  const opciones = [...estado.products.values()].filter((p) => p.type === 'simple' && Object.keys(p.nutrition?.per_100g ?? {}).length > 0 && !puestos.has(p.id))
     .sort((a, b) => a.product_name.localeCompare(b.product_name, 'es'));
   const hacer = async (accion) => {
     if (filas.length < 2) { setError({ texto: T.receta.faltan }); return; }

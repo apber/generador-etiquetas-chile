@@ -30,7 +30,7 @@ for (const id of ids) {
   }
   if (d.incomplete) continue;
   console.log(`  Eslogan: ${d.front.slogan} | Sellos: ${d.front.sealNames.join(', ') || 'ninguno'} | Peso neto: ${d.front.netWeight.text}`);
-  if (!d.nutrition) console.log(`  Sin tabla nutricional (exenta: ${d.tableExemption?.kind}; RSA art. 115 b ii)`);
+  if (!d.nutrition) console.log(d.tableExemption?.applies ? `  Sin tabla nutricional (exenta: ${d.tableExemption.kind}; RSA art. 115 b ii)` : '  Sin tabla nutricional: faltan sus datos');
   else console.log(`  ${d.nutrition.serving?.text} | ${d.nutrition.servingsPerPackage?.label}${d.nutrition.note ? ` | ${d.nutrition.note}` : ''}`);
   for (const r of d.nutrition?.rows ?? []) {
     const label = `${'  '.repeat(r.indent)}${NUTRIENT_LABELS[r.key]}`;

@@ -11,7 +11,9 @@ import { NoEsta } from './productos.js';
 import { nombreAlergenos } from './datos.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 import { findFood } from '../../../src/reference/library.js';
+import { findPlant } from '../../../src/reference/plants.js';
 import { fillRecord, fillMissing, usualMayContain } from '../../../src/reference/record.js';
+import { workingRecord } from '../../../src/working-record.js';
 import { NUTRIENTS } from '../../../src/nutrients.js';
 import { NUTRIENT_LABELS } from '../../../src/i18n/es.js';
 
@@ -22,6 +24,9 @@ export async function enBiblioteca(nombre) {
   return findFood(nombre, estado.alimentos, await biblioteca);
 }
 async function buscar(nombre) {
+  // Una hierba, infusión o especia conocida (23-12-2026): no hay tabla que buscar, la norma no la pide
+  const planta = findPlant(nombre);
+  if (planta) return { status: 'plant', plant: planta };
   const food = await enBiblioteca(nombre);
   return food ? { status: 'found', food } : api.referencia(nombre);
 }
@@ -45,6 +50,26 @@ export function Internet({ id }) {
   const marco = (hijos, fijo = null) => html`<${Pantalla} sec="productos" titulo=${T.internet.titulo} fijo=${fijo}
     cab=${html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p.product_name} />`}>${hijos}<//>`;
   if (!r) return marco(html`<div class="centro pila"><span class="girando" aria-hidden="true"></span><p class="espera-tx">${T.nuevo.todavia}</p><p role="status">${T.internet.buscando}</p></div>`);
+
+  if (r.status === 'plant') {
+    const c = p.composition ?? {};
+    const faltan = c.ingredients == null;
+    if (p.nutrition_exempt && !faltan) return marco(html`<p>${T.internet.planta(r.plant)}</p>`, vieneDeImprimir() && html`<${IrAImprimir} />`);
+    const usar = async () => {
+      if (ocupado) return;
+      setOcupado(true);
+      const antes = structuredClone(p);
+      const plantilla = workingRecord({ ...p, status: 'pending' });   // solo llena lo que falta
+      await guardarProducto(faltan ? plantilla : { ...p, nutrition_exempt: p.nutrition_exempt ?? r.plant.kind });
+      await quitarPedido(id);
+      avisar(T.internet.plantaLista, () => guardarProducto(antes));
+      ir(`/productos/${id}`, { reemplazar: true });
+    };
+    return marco(html`<p>${T.internet.planta(r.plant)}</p>
+      ${faltan && html`<div class="tarjeta datos-internet"><div class="dato largo"><span>${T.datos.ingredientes}</span><span class="v">${r.plant.ingredients}</span></div></div>`}
+      <${Info}>${T.datos.exentaNota}<//>`,
+    html`<${Btn} deshabilitado=${ocupado} onClick=${usar}>${faltan ? T.internet.usar : T.internet.sinTabla}<//>`);
+  }
 
   if (r.status === 'found') {
     const nueva = p.status === 'pending';

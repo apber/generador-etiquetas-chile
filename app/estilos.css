@@ -19,6 +19,8 @@ body{background:#F8F3E8}
   --accion:#485A17;--sobre-accion:#FFFFFF;--sobre-accion-2:#E6EDD0;--borde:#7A7458;
   --aviso:#9A4A00;--sobre-aviso:#FFFFFF;--aviso-fondo:#FBE6CC;--aviso-texto:#3A2206;--foco:#485A17;
   --r-grande:14px;--r-medio:12px;--r-chico:10px;--r-boton:12px;--r-ico:10px;
+  /* Flecha de los cuadros de elección: la misma de las pastillas (un color de la paleta no se puede usar dentro de un SVG) */
+  --flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23485A17' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
   --f:"Atkinson Hyperlegible Next","Segoe UI",Roboto,sans-serif;
   --col:640px;--lado:max(16px, calc((100% - var(--col)) / 2));
   min-height:100dvh;display:flex;
@@ -27,7 +29,7 @@ body{background:#F8F3E8}
   container-type:inline-size;
 }
 /* Oscuro preparado (cumple AA por cálculo), sin activar */
-.app[data-tema="oscuro"]{--fondo:#1D1611;--sup:#2A211A;--sup2:#313826;--texto:#F4EADB;--texto2:#CDBBA5;--accion:#BCD27A;--sobre-accion:#1A2206;--sobre-accion-2:#33400F;--borde:#A08A70;--aviso:#F2A65A;--sobre-aviso:#2A1808;--aviso-fondo:#3D2A14;--aviso-texto:#F8E4C8;--foco:#BCD27A}
+.app[data-tema="oscuro"]{--fondo:#1D1611;--sup:#2A211A;--sup2:#313826;--texto:#F4EADB;--texto2:#CDBBA5;--accion:#BCD27A;--sobre-accion:#1A2206;--sobre-accion-2:#33400F;--borde:#A08A70;--aviso:#F2A65A;--sobre-aviso:#2A1808;--aviso-fondo:#3D2A14;--aviso-texto:#F8E4C8;--foco:#BCD27A;--flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BCD27A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E")}
 
 :where(.app) button,:where(.app) summary{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}
 :where(.app) input,:where(.app) textarea{font:inherit;color:inherit}
@@ -37,7 +39,7 @@ body{background:#F8F3E8}
 .app ul,.app ol{list-style:none}
 .app h1{font-weight:700;font-size:calc(26px * var(--ts,1));line-height:calc(32px * var(--ts,1));text-wrap:balance}
 .app h2{font-weight:700;font-size:calc(20px * var(--ts,1));line-height:calc(26px * var(--ts,1));text-wrap:balance}
-.chico{color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
+.chico{overflow-wrap:anywhere;color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
 .solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
 /* ---- Estructura: zona de trabajo + navegación ---- */
@@ -92,6 +94,8 @@ body{background:#F8F3E8}
 .app .nota{border:1.5px solid var(--aviso)}
 .nota svg{color:var(--aviso)}
 .nota .tx{flex:1 1 180px;min-width:0;font-weight:600}
+/* El botón de un aviso, centrado cuando baja a su propia línea (23-12-2026); junto al texto, el texto ocupa el resto */
+.nota>.pastilla,.rev-item>.pastilla{margin-inline:auto}
 /* Botón secundario (18-12-2026, decisiones-3 (68)): uno solo para toda la app, fondo blanco, borde verde grueso,
    texto verde en negrita y esquinas de 10 px; también el botón de un aviso (.pastilla). Los cuadros de texto no cambian */
 .pastilla{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:6px 16px;border-radius:var(--r-chico);font-weight:700;text-align:center}
@@ -200,6 +204,10 @@ body{background:#F8F3E8}
 .estado svg{width:calc(20px * var(--ts,1));height:calc(20px * var(--ts,1));stroke-width:2.4}
 .fila-botones{display:flex;flex-wrap:wrap;gap:10px}
 .fila-botones .btn{flex:1 1 150px;width:auto}
+/* Dos botones por línea en un aviso: menos relleno e ícono algo más chico, para que «El proveedor no lo dice» quepa en dos
+   líneas con letra Normal (23-12-2026) */
+.app .nota .fila-botones .btn.chico{flex-basis:calc(130px * var(--ts,1));padding-inline:6px;gap:6px}
+.app .nota .fila-botones .btn.chico svg.i{width:calc(20px * var(--ts,1));height:calc(20px * var(--ts,1))}
 .soltar{display:flex;flex-direction:column;align-items:center;gap:12px;padding:24px 16px;border-radius:var(--r-grande);border:2px dashed var(--borde);background:var(--sup);text-align:center}
 .soltar.encima{border-color:var(--accion);background:var(--sup2)}
 .soltar .btn{width:auto;min-width:220px}
@@ -273,7 +281,9 @@ body{background:#F8F3E8}
 .resumen{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:var(--r-medio);font-weight:600}
 .app .resumen{background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
 .resumen svg.i{color:var(--aviso);stroke-width:2.8}
-.resumen .tx{flex:1;min-width:0}
+.resumen .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.resumen li{display:flex;gap:10px}
+.resumen li::before{content:"•";color:var(--aviso);flex:none}
 /* Filtros de Productos (16-12-2026): junto al buscador; si no caben (letra grande), bajan a su propia línea */
 .busca-fila{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
 .busca-fila .campo{flex:999 1 calc(150px * var(--ts,1));min-width:0}
@@ -314,24 +324,26 @@ body{background:#F8F3E8}
 .detalle p{color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));overflow-wrap:anywhere}
 .datos-internet{gap:0}
 .app .datos-internet h2{margin-top:16px;font-size:calc(18px * var(--ts,1));line-height:calc(24px * var(--ts,1))}
-.resumen .parte{display:inline-block}
 /* Receta de una mezcla (18-12-2026): «Almendras · 35 %»; abajo los gramos con la «g» dentro del cuadro y la tabla al
    lado si cabe (si no, baja a la línea siguiente) */
 .rec-fila{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 0;border-top:1.5px solid var(--sup2)}
 .rec-fila:first-child{border-top:0}
 .rec-fila .n{flex:1 1 0;min-width:0;font-weight:700;overflow-wrap:anywhere}
 .rec-pct{font-variant-numeric:tabular-nums;white-space:nowrap}
-.rec-abajo{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;flex-basis:100%;min-width:0}
+.rec-abajo{display:flex;flex-wrap:wrap;align-items:center;gap:8px;flex-basis:100%;min-width:0}
 .rec-g{display:inline-flex;align-items:center;flex:none;cursor:text;padding-inline-end:12px;border-radius:var(--r-chico);background:var(--sup)}
 .app .rec-g{border:1.5px solid var(--borde)}
 .app .rec-g.mal{border:3px solid var(--aviso)}
 .rec-g:focus-within{outline:3px solid var(--foco);outline-offset:2px}
-.app .rec-g input{width:calc(64px * var(--ts,1));min-width:0;min-height:48px;padding:8px 4px 8px 12px;border:0;background:transparent;text-align:end;outline:none;font-size:calc(18px * var(--ts,1));line-height:calc(26px * var(--ts,1));font-variant-numeric:tabular-nums}
+.app .rec-g input{width:calc(58px * var(--ts,1));min-width:0;min-height:48px;padding:8px 4px 8px 12px;border:0;background:transparent;text-align:end;outline:none;font-size:calc(18px * var(--ts,1));line-height:calc(26px * var(--ts,1));font-variant-numeric:tabular-nums}
 .rec-g span{font-weight:700;color:var(--texto2);padding-inline-start:2px}
 .app .rec-fila .cerrar{margin:0}
 .rec-nota{flex:1 1 auto}
-.app select{width:100%;min-height:56px;padding:10px 12px;border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup);font:inherit;color:inherit;font-size:calc(17px * var(--ts,1));line-height:calc(25px * var(--ts,1))}
-.app select.rec-tabla{min-height:48px;width:auto;flex:1 0 auto;min-width:0;max-width:100%}
+/* La flecha va 14 px hacia adentro (23-12-2026): la del sistema queda pegada al borde y no se puede mover */
+.app select{appearance:none;-webkit-appearance:none;width:100%;min-height:56px;padding:10px 12px;padding-inline-end:calc(22px + 20px * var(--ts,1));border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup) var(--flecha) right 14px center/calc(20px * var(--ts,1)) no-repeat;text-overflow:ellipsis;font:inherit;color:inherit;font-size:calc(17px * var(--ts,1));line-height:calc(25px * var(--ts,1))}
+@media (forced-colors: active){.app select{appearance:auto;-webkit-appearance:auto;background-image:none;padding-inline-end:12px}}
+/* Algo más compacto, para que quepa junto a los gramos a 360 px con letra Normal */
+.app select.rec-tabla{font-size:calc(16px * var(--ts,1));padding-inline:10px calc(16px + 18px * var(--ts,1));background-size:calc(18px * var(--ts,1));background-position:right 14px center;min-height:48px;width:auto;flex:1 0 auto;min-width:0;max-width:100%}
 .rellenar{gap:8px}
 .dos-lineas{display:flex;flex-direction:column;align-items:center}
 .dos-lineas small{font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--sobre-accion-2)}

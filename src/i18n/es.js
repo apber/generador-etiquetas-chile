@@ -217,8 +217,9 @@ export const ALERT_TEXTS = {
     detail: () => '',
   },
   pending: {
-    message: () => 'Este producto está por completar: todavía no tiene sus datos.',
-    detail: () => 'Solo tiene nombre, descripción, color del aro y presentación. Se completa con las fotos de la bolsa del proveedor.',
+    message: (p) => (p.component ? `Falta completar ${p.componentName}. Mientras tanto, la mezcla sale sin ingredientes ni tabla nutricional.`
+      : 'Este producto todavía no tiene sus datos. Mientras tanto, la etiqueta sale sin ingredientes, alérgenos ni tabla nutricional.'),
+    detail: () => 'Solo tiene nombre, descripción, color del aro y presentación. La etiqueta se puede imprimir, pero no cumple el RSA (art. 107 y 115) hasta que tenga sus datos.',
   },
 };
 

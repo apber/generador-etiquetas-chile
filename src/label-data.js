@@ -11,6 +11,7 @@ import { checkClaims, chocolateWithoutCocoaButter, notOnlyPlants } from './claim
 import { isValidEan13 } from './ean13.js';
 import { ALERT_TEXTS, LABEL_TEXT, SEAL_NAMES } from './i18n/es.js';
 import { withReferenceTable } from './reference/record.js';
+import { workingRecord } from './working-record.js';
 
 export const DEFAULT_OPTIONS = {
   decimals: DEFAULT_DECIMALS,
@@ -107,6 +108,11 @@ function simpleData(product, ctx) {
   const where = ctx ? { component: product.id, componentName: comp.name_as_ingredient ?? product.product_name } : {};
   const add = (base, suffix, params = {}, fields = []) => alerts.push(makeAlert(base, suffix, { ...where, ...params }, product, fields));
 
+  // Without any data yet, one alert says it all (instead of one per missing datum)
+  if (product.status === 'pending') {
+    add('pending');
+    return { product, comp, values: valuesOf(product), alerts };
+  }
   if (comp.ingredients == null) add('missing_ingredients', null, {}, ['composition.ingredients']);
   else if (formatProblems(comp.ingredients).length) add('inconsistent_ingredients_format', null, {}, ['composition.ingredients']);
   if (comp.contains == null) add('missing_contains', null, {}, ['composition.contains']);
@@ -181,14 +187,12 @@ export function tableExemption(product, ingredients = product.composition?.ingre
 export function buildLabelData(store, request, options = {}) {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const { company, products, catalog } = store;
-  const product = products.get(request.productId);
+  // A record without data yet (status pending) prints with what there is: its name, net weight, packer… (23-12-2026,
+  // decisiones-3 (70) 4 B; before, it had no label until its data arrived). The app says what is missing.
+  const product = workingRecord(products.get(request.productId));
   if (!product) throw new Error(`Unknown product "${request.productId}"`);
   if (product.type === 'management_only') throw new Error(`"${product.id}" is a management-only product: it has no label`);
-  // A record still to complete (only name, color and presentation; 18-11-2026): no label until it has its data
-  if (product.status === 'pending') {
-    const pend = [makeAlert('pending', null, {}, product, [])];
-    return { productId: product.id, type: product.type, incomplete: true, alerts: pend, blocking: blocking(pend) };
-  }
+  const pending = product.status === 'pending';
 
   const presentation = product.presentations[request.presentation ?? 0];
   if (!presentation) throw new Error(`"${product.id}" has no presentation ${request.presentation}`);
@@ -232,7 +236,7 @@ export function buildLabelData(store, request, options = {}) {
   } else {
     // Mix: resolve the variant and the component records
     const variant = request.variant ?? {};
-    const chosen = product.recipe.components.map((c, order) => {
+    const chosen = (product.recipe?.components ?? []).map((c, order) => {
       const alt = variant[c.product];
       if (alt && !(c.alternatives ?? []).includes(alt)) throw new Error(`"${alt}" is not an alternative of "${c.product}" in "${product.id}"`);
       // Origin of what was used: the component's own record unless told otherwise, at print time (request.origin)
@@ -241,32 +245,34 @@ export function buildLabelData(store, request, options = {}) {
       return { recipeProduct: c.product, id: alt ?? c.product, g: c.g_per_100g, order, originOverride, table: c.table };
     });
     variantUsed = chosen.map((c) => ({ component: c.recipeProduct, used: c.id }));
-    // A component still to complete (status pending) counts as missing: it has no data yet
-    const missingComponents = chosen.filter((c) => !products.get(c.id) || products.get(c.id).status === 'pending');
-    for (const c of missingComponents) add('missing_component', c.id, { componentId: c.id });
-    if (missingComponents.length) {
-      return { productId: product.id, type: product.type, incomplete: true, variant: variantUsed, alerts, blocking: blocking(alerts) };
-    }
+    if (pending) add('pending');   // a mix without its recipe yet
+    // A component without a record or without data leaves the mix without its table and ingredient list (a partial one
+    // would be wrong), but the label still prints (23-12-2026)
+    const missingComponents = new Set(chosen.filter((c) => !products.get(c.id)).map((c) => c.id));
+    for (const id of missingComponents) add('missing_component', id, { componentId: id });
+    const recordOf = (id) => workingRecord(products.get(id) ?? { id, type: 'simple', status: 'pending', product_name: id });
 
     // Heaviest first; ties keep the recipe order
     const parts = chosen
       // table: 'reference' = the nutrition table kept from a reference (internet) instead of the supplier's
-      .map((c) => ({ ...c, data: simpleData(c.table === 'reference' ? withReferenceTable(products.get(c.id)) : products.get(c.id), true) }))
+      .map((c) => ({ ...c, data: simpleData(c.table === 'reference' ? withReferenceTable(recordOf(c.id)) : recordOf(c.id), true) }))
       .sort((a, b) => b.g - a.g || a.order - b.order);
     for (const p of parts) {
       // A component's missing origin does not count when the origin was given for the mix
+      if (missingComponents.has(p.id)) continue;   // already said by missing_component
       alerts.push(...p.data.alerts.filter((a) => !(p.originOverride && a.code === `${p.id}/missing_origin`)));
     }
+    const noData = new Set(parts.filter((p) => p.data.product.status === 'pending').map((p) => p.id));
 
     const mixed = mixValues(parts.map((p) => ({ id: p.id, values: p.data.values, g: p.g })));
-    raw = mixed.values;
+    raw = parts.length ? mixed.values : {};
     if (mixed.fiberOmitted) add('fiber_omitted', null, { components: mixed.fiberOmitted });
     for (const z of mixed.assumedZero) add('assumed_zero', z.key, z);
-    missingIn = new Map(mixed.missing.map((m) => [m.key, m.components]));
+    missingIn = new Map(mixed.missing.map((m) => [m.key, m.components.filter((id) => !noData.has(id))]));
 
     const named = parts.map((p) => ({ p, name: p.data.comp.name_as_ingredient ?? p.data.product.product_name }));
     const known = named.filter(({ p }) => p.data.comp.ingredients != null);
-    ingredientsText = known.length === parts.length
+    ingredientsText = parts.length && known.length === parts.length
       ? known.map(({ p, name }) => componentAsIngredient(name, p.data.comp.ingredients)).join(', ')
       : null;
 
@@ -305,17 +311,22 @@ export function buildLabelData(store, request, options = {}) {
   const exemption = product.type === 'simple' ? tableExemption(product, ingredientsText) : null;
   if (exemption && !exemption.applies) add('exempt_other_ingredients', null, { words: exemption.otherIngredients }, ['composition.ingredients']);
   // An infusion must say how to prepare it (RSA art. 107 l: modo de empleo, incluida la reconstitución)
-  if (exemption?.kind === 'stimulant' && !product.composition?.usage_instructions) add('missing_preparation', null, {}, ['composition.usage_instructions']);
-  const noTable = Boolean(exemption?.applies && !exemption.voluntary);
+  if (!pending && exemption?.kind === 'stimulant' && !product.composition?.usage_instructions) add('missing_preparation', null, {}, ['composition.usage_instructions']);
+  const exemptNoTable = Boolean(exemption?.applies && !exemption.voluntary);
+  // Without any value there is no table to print: a missing part is left out, like the lines of the panel (23-12-2026)
+  const noValues = MANDATORY_ROWS.every((k) => raw[k] === undefined);
+  const noTable = exemptNoTable || noValues;
 
   // --- Nutrition table and servings --------------------------------------------
   const serving = product.nutrition?.serving;
-  if (!serving && !noTable) add('missing_serving', null, {}, ['nutrition.serving']);
+  if (!serving && !exemptNoTable && !pending) add('missing_serving', null, {}, ['nutrition.serving']);
   const servingG = serving?.g ?? 100;
   const table = nutritionTable(raw, servingG, opts.decimals);
-  for (const key of noTable ? [] : table.missing) {
+  if (!serving) for (const row of table.rows) row.perServing = null;   // never a column «per serving» without a serving
+  for (const key of exemptNoTable || pending ? [] : table.missing) {
     const mandatoryBecauseFat = !['energy_kcal', 'protein_g', 'total_fat_g', 'available_carbohydrates_g', 'total_sugars_g', 'sodium_mg'].includes(key);
     const lacking = missingIn.get(key);
+    if (lacking && !lacking.length) continue;   // only missing in ingredients without data: their alert says it
     const params = { key, mandatoryBecauseFat };
     if (lacking) Object.assign(params, { component: lacking.join('+'), componentName: lacking.join(', ') });
     add('missing_nutrient', key, params, [`nutrition.per_100g.${key}`]);
@@ -332,7 +343,7 @@ export function buildLabelData(store, request, options = {}) {
   // --- Seals and slogan --------------------------------------------------------
   const declared = declaredValues(raw, opts.decimals);
   // Without a table there are no values to judge the seals by; an exempt product has nothing added (art. 120 bis A)
-  const sealEval = noTable ? [] : evaluateSeals(raw, declared, added, opts.limits);
+  const sealEval = exemptNoTable ? [] : evaluateSeals(raw, declared, added, opts.limits);
   const due = sealEval.filter((s) => s.due).map((s) => s.id);
   const removed = [];
   for (const s of sealEval) {
@@ -352,8 +363,11 @@ export function buildLabelData(store, request, options = {}) {
     }
   }
   const printed = due.filter((id) => !removed.includes(id));
+  // Without the table (or, in an exempt product, the ingredients) or with a missing value, it is not known if seals are due: strict reading for the slogan, the one
+  // allowed with and without seals (23-12-2026; it costs nothing)
+  const sealsUnknown = exemptNoTable ? ingredientsText == null : noValues || sealEval.some((s) => s.unknown);
   // The slogan follows the seals that are due by law, even if one was removed.
-  const slogan = due.length ? company.slogan.with_seals : company.slogan.no_seals;
+  const slogan = due.length || sealsUnknown ? company.slogan.with_seals : company.slogan.no_seals;
 
   // --- Text checks ---------------------------------------------------------------
   const texts = [
@@ -401,7 +415,7 @@ export function buildLabelData(store, request, options = {}) {
       sealNames: printed.map((id) => SEAL_NAMES[id]),
       netWeight: { g: netWeightG, text: `${formatPlain(netWeightG)} g` },
     },
-    seals: { due, printed, removed, evaluation: sealEval },
+    seals: { due, printed, removed, evaluation: sealEval, ...(sealsUnknown ? { unknown: true } : {}) },
     nutrition: noTable ? null : {
       serving: serving ? { g: servingG, householdMeasure: serving.household_measure, text: LABEL_TEXT.serving(serving.household_measure, formatPlain(servingG)) } : null,
       servingsPerPackage: servings ? { ...servings, label: LABEL_TEXT.servingsPerPackage(servings.text), basedOnG: Number(contentG.toPrecision(6)) } : null,

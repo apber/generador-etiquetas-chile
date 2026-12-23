@@ -7,6 +7,9 @@ export const M = { marca: 'la empresa', impresora: 'la impresora de etiquetas', 
 /** «La Epson» o, sin marca elegida, «La impresora de etiquetas». */
 const laImpresora = () => (M.marcaImpresora ? `La ${M.marcaImpresora}` : 'La impresora de etiquetas');
 
+/** «a», «a y b», «a, b y c». */
+const enLista = (x) => x.join(', ').replace(/, ([^,]*)$/, ' y $1');
+
 export const T = {
   app: { nombre: 'Etiquetas', get logo() { return `Logo de ${M.marca}`; } },
   comun: {
@@ -90,11 +93,22 @@ export const T = {
     causa: { limite: 'Se acabaron los minutos gratis del servidor por hoy. Mañana vuelven.', espera: 'El servidor está ocupado.', servidor: 'El servidor falló.',
       sin_conexion: 'No hay conexión a internet.', sin_permiso: 'El servidor no reconoció la cuenta.', sin_servidor: 'Esta versión no tiene servidor.' },
     sinPdf: 'Para el PDF hace falta la etiqueta del servidor: toca «Intentar de nuevo».',
-    sinLineas: (p, l) => `${p} sale sin ${l.length === 1 ? 'la línea' : 'las líneas'} ${l.map((x) => `«${x}»`).join(' y ')}.`,
-    sinLineasDe: (p, c, l) => `${p}: falta ${l.map((x) => `«${x}»`).join(' y ')} de ${c}.`,
+    sinLineas: (p, l) => `${p} sale sin ${l.length === 1 ? 'la línea' : 'las líneas'} ${enLista(l.map((x) => `«${x}»`))}.`,
+    sinLineasDe: (p, c, l) => `${p}: ${l.length === 1 ? 'falta' : 'faltan'} ${enLista(l.map((x) => `«${x}»`))} de ${c}.`,
     completar: 'Completar', cerrar: 'Cerrar',
     leido: (v) => `En la bolsa se leyó: «${v}».`, confirmarLeido: 'Está bien así',
     noDice: 'El proveedor no lo dice',
+    // Le falta algo principal que pide la norma (23-12-2026): se puede imprimir igual
+    partes: { ingredients: ['faltan', 'los ingredientes'], table: ['falta', 'la tabla nutricional'], rows: ['faltan', 'datos de la tabla nutricional'],
+      allergens: ['faltan', 'los alérgenos'], may_contain: ['falta', '«Puede contener»'], origin: ['falta', 'el origen'], preparation: ['falta', 'cómo prepararla'] },
+    norma: (p, falta, sellos) => {
+      const n = falta.map((k) => T.revisar.partes[k][1]);
+      const verbo = falta.length > 1 ? 'faltan' : T.revisar.partes[falta[0]][0];
+      return `La etiqueta de ${p} no cumple la norma: ${verbo} ${enLista(n)}.${sellos ? ' Tampoco se sabe si lleva sellos «ALTO EN».' : ''}`;
+    },
+    normaBoton: (n) => (n === 1 ? 'Hay una etiqueta incompleta (ver el aviso de arriba). La puedes imprimir igual y completarla después.'
+      : `Hay ${n} etiquetas incompletas (ver los avisos de arriba). Las puedes imprimir igual y completarlas después.`),
+    imprimirIgual: 'Imprimir igual',
   },
   peso: {
     titulo: 'Peso neto',
@@ -257,8 +271,9 @@ export const T = {
     borrar: 'Borrar búsqueda',
     revisar: 'Revisar', revisarAria: (p) => `Revisar ${p}`,
     internet: 'Los datos son de internet. Para que la etiqueta sea correcta, revísalos con la bolsa de tu proveedor.',
-    sinDatos: 'Todavía no tiene sus datos: ingredientes, tabla nutricional y alérgenos. Para imprimir su etiqueta, saca fotos de la bolsa del proveedor.',
-    sinDatosMezcla: 'Es una mezcla y todavía no tiene receta.', armarReceta: 'Armar la receta',
+    sinDatos: 'Todavía no tiene sus datos. Su etiqueta se puede imprimir, pero sale sin ingredientes, alérgenos ni tabla nutricional.',
+    sinDatosMezcla: 'Es una mezcla y todavía no tiene receta. Su etiqueta se puede imprimir, pero sale sin ingredientes, alérgenos ni tabla nutricional.',
+    planta: (t) => `Los ingredientes se pusieron por el nombre del producto: «${t}». Revísalos con la bolsa del proveedor.`, armarReceta: 'Armar la receta',
     sacarFotos: 'Sacar fotos de la bolsa', verDatos: 'Ver los datos', rellenar: 'Rellenar con datos de internet',
     noDice: (l) => `El proveedor no dice «${l}»: la etiqueta sale sin esa línea.`, cambiar: 'Cambiar',
     // Filtros de Productos (16-12-2026): «Filtros ✕» en un solo botón
@@ -273,7 +288,6 @@ export const T = {
     verTodos: 'Ver todos',
     nadaRevisar: 'Ningún producto tiene algo por revisar.',
     noSeVenden: 'No se venden solos', noSeVendenD: 'Se usan en mezclas.',
-    sinDatosFila: 'Sin datos',
   },
 
   // ---- Productos ----
@@ -303,9 +317,11 @@ export const T = {
     internetD: 'Tiene valores típicos sacados de internet. Para usar los de tu proveedor, saca fotos de la bolsa.',
     datosInternetD: 'Valores típicos de internet',
     pendienteT: 'Sin datos',
-    pendienteD: 'Todavía no tiene sus datos: ingredientes, tabla nutricional y alérgenos. Saca fotos de la bolsa del proveedor y se completan solos.',
-    pendienteMezcla: 'Es una mezcla y todavía no tiene receta. Ármala con los productos que lleva: la tabla, los ingredientes y los alérgenos se calculan solos.',
-    receta: 'Receta', irAImprimir: 'Ir a imprimir',
+    pendienteD: 'La etiqueta se puede imprimir, pero sale sin ingredientes, alérgenos ni tabla nutricional. Saca fotos de la bolsa del proveedor y se completan solos.',
+    pendienteMezcla: 'Es una mezcla y todavía no tiene receta. La etiqueta se puede imprimir, pero sale incompleta. Arma la receta con los productos que lleva: la tabla, los ingredientes y los alérgenos se calculan solos.',
+    pendienteCorto: 'Sale sin ingredientes, alérgenos ni tabla nutricional hasta que tenga sus datos.',
+    datosEscribirD: 'Escribirlos a mano', datosMezclaD: 'Salen de la receta', datosOtroD: 'Ingredientes, alérgenos y tabla',
+    receta: 'Receta', sinReceta: 'Todavía sin receta', irAImprimir: 'Ir a imprimir',
     sacarFotos: 'Sacar fotos de la bolsa',
     previaAlt: (p) => `Frente de la etiqueta de ${p}`,
     sinDatos: 'Faltan datos para armar la etiqueta.',
@@ -321,9 +337,11 @@ export const T = {
   lleva: {
     titulo: 'Qué lleva la etiqueta',
     siempre: 'Lo demás (tabla, ingredientes, envasado) va siempre.',
+    siempreSinDatos: 'La tabla, los ingredientes y los alérgenos van cuando el producto tenga sus datos.',
     sellosT: 'Sellos «ALTO EN»',
     sellosD: 'Vienen marcados porque la norma los pide para este producto, según su tabla nutricional y sus ingredientes.',
     sinSellos: 'Este producto no lleva sellos.',
+    sellosSinSaber: 'Todavía no se sabe si lleva sellos: hacen falta la tabla nutricional y los ingredientes.',
     motivo: (txt) => `La norma lo pide: ${txt}`,
     quitado: (f) => `Lo quitaste el ${f}. La norma lo pide`,
     tablaT: 'Tabla nutricional',
@@ -374,7 +392,8 @@ export const T = {
     tabla: 'Tabla nutricional (por 100 g)',
     porcion: 'Porción', ingredientes: 'Ingredientes', contiene: 'Contiene', puede: 'Puede contener',
     origen: 'Origen', conservacion: 'Conservación', descripcion: 'Descripción', destacado: 'Destacado',
-    nada: 'No informa', fuente: 'Fuente',
+    nada: 'No informa', fuente: 'Fuente', anotado: 'Quedó anotado.',
+    faltanVarios: (n) => `Faltan ${n} datos. Mientras tanto, la etiqueta sale sin ellos.`, escribirT: 'Escribir los datos a mano',
     origenEj: 'Ej.: Argentina',
     // Infusiones y especias sin tabla (RSA art. 115; 18-12-2026)
     tablaNut: 'Tabla nutricional',
@@ -432,6 +451,8 @@ export const T = {
     sinConexion: 'Para buscar los datos hace falta internet.',
     noResponde: 'La búsqueda no responde ahora.',
     completo: 'A este producto no le faltan datos de la tabla.',
+    planta: (x) => `«${x.name.charAt(0).toUpperCase()}${x.name.slice(1)}» es ${T.lleva.tipo[x.kind]} (${x.scientific}). Sola, sin otros ingredientes, la norma no le pide tabla nutricional.`,
+    sinTabla: 'Dejarla sin tabla', plantaLista: 'La etiqueta sale sin tabla nutricional.',
     pedir: 'Pedir que lo completen', pedido: 'Pedido enviado. Si tienes la bolsa, también puedes sacarle fotos.',
     detalle: 'Ver el detalle',
   },

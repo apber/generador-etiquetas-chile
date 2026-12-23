@@ -35,7 +35,7 @@ La ficha guarda **solo lo que se escribe o se lee del proveedor**. Todo lo deriv
 | `description` | Descripción: nombre del alimento (RSA art. 107 a), hasta 3 líneas |
 | `highlight` | Destacado, opcional; normalmente 1–2 líneas, 3 si hace falta (se revisa que quepa) |
 | `ring_color` | Color del aro (hexadecimal o `null`). La letra del aro (blanca o café oscuro) y el color de la descripción y del nombre del reverso salen de él: ver `src/ring-colors.js` |
-| `status` | `active` (se vende) / `inactive` (no se vende solo: componente) / `pending` («Por completar»: solo nombre, descripción, color y presentaciones; no tiene etiqueta hasta que lleguen sus datos, p. ej. con fotos) |
+| `status` | `active` (se vende) / `inactive` (no se vende solo: componente) / `pending` («Sin datos»: solo nombre, descripción, color y presentaciones; desde el 23-12-2026 su etiqueta se puede imprimir con lo que haya, y con el primer dato escrito pasa a `active`) |
 | `presentations[]` | Presentaciones: `net_weight_g` (peso neto), `container` (envase), `barcode` (EAN-13 de esa presentación), `barcode_source` (`own` propio / `third_party` entregado por otra entidad) |
 | `composition.ingredients` | Ingredientes, en el orden del proveedor; alérgenos entre llaves `{maní}` (se imprimen en negrita) |
 | `composition.name_as_ingredient` | Nombre como ingrediente (lo usan las mezclas) |
@@ -52,7 +52,7 @@ La ficha guarda **solo lo que se escribe o se lee del proveedor**. Todo lo deriv
 | `composition.field_sources` | Opcional: fuente de un campo de la composición que no viene de la fuente general, p. ej. `{ "ingredients": "f3", "contains": "f3" }` (campos: `ingredients`, `contains`, `may_contain`, `country_of_origin`, `storage`, `usage_instructions`). Si es una referencia, el aviso «datos de referencia» lo nombra |
 | `composition.supplier_shelf_life` | Duración según el proveedor (no se imprime) |
 | `recipe.components[]` | Receta de una mezcla: `product`, `g_per_100g`, `alternatives`, `table` (`reference` = usar la tabla de internet guardada en la ficha del ingrediente) y, solo si en la mezcla difiere del de su ficha, `country_of_origin` |
-| `nutrition.serving` | Porción: `g` y `household_measure` (medida casera). `null` solo en un producto sin tabla (`nutrition_exempt`) |
+| `nutrition.serving` | Porción: `g` y `household_measure` (medida casera). `null` = dato que falta, o un producto sin tabla (`nutrition_exempt`) |
 | `nutrition_exempt` | Opcional (desde el 18-12-2026): `"stimulant"` (té, hierbas o flores para infusión) o `"spice"` (especia sola o mezcla de especias). Sin otros ingredientes no lleva tabla (RSA art. 115, letra b, numeral ii); con aroma, azúcar u otro ingrediente sí (aviso `exempt_other_ingredients`). Una tabla voluntaria sale solo con datos del proveedor (fuentes de nivel 1 o 2) y se quita con `label_parts.table: false`. Una infusión pide su preparación en `composition.usage_instructions` (aviso `missing_preparation`), que sale como «PREPARACIÓN:» |
 | `nutrition.per_100g` | Tabla por 100 g; cada valor con su `source`. Si falta un dato, la clave no se incluye |
 | `confirmed_alerts[]` | Decisiones del usuario sobre alertas: `alert` (código), `decision`, `date`, `note`. Con una decisión, la alerta deja de frenar la impresión pero sigue a la vista. Quitar un sello que corresponde: `alert` = `remove_seal:<sello>` y `decision` = `remove_seal` |

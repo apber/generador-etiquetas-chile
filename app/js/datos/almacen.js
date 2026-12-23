@@ -8,6 +8,7 @@ import { useEffect, useState } from '../../vendor/preact-htm.js';
 import { bd } from './bd.js';
 import { M } from '../../textos.js';
 import { filterForLabel, brandFileNames, brandFingerprint, sha256Hex } from '../../../src/app-label.js';
+import { workingRecord } from '../../../src/working-record.js';
 import { MARCAS_IMPRESORA, marcaImpresoraDe } from '../impresora-marcas.js';
 
 export const estado = {
@@ -83,7 +84,7 @@ export async function cargar() {
   ponerApp();
   estado.products = new Map();
   for (const [, v] of (await bd.todos('f:products/')).sort((a, b) => a[0].localeCompare(b[0]))) {
-    if (v.contenido?.id) estado.products.set(v.contenido.id, v.contenido);
+    if (v.contenido?.id) estado.products.set(v.contenido.id, workingRecord(v.contenido));   // el archivo no cambia
   }
   estado.impresiones = (await leerArchivo('registro/impresiones.json')) ?? [];
   estado.pedidos = new Map((await bd.todos('f:pedidos/')).filter(([, v]) => v.contenido?.id).map(([, v]) => [v.contenido.id, v.contenido]));
@@ -148,7 +149,7 @@ export const aData = (blob) => new Promise((ok, mal) => {
 
 export async function guardarProducto(p) {
   await escribir(`products/${p.id}.json`, p);
-  estado.products.set(p.id, p);
+  estado.products.set(p.id, workingRecord(p));
   avisarCambio();
 }
 export async function eliminarProducto(id) {

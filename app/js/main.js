@@ -72,18 +72,25 @@ function pantalla(r) {
 
 /**
  * Desplaza a y cuando la pantalla nueva ya está dibujada. Algunas (Revisar) terminan de dibujarse después: se insiste
- * hasta 2 s mientras la página no alcance esa altura, salvo que la persona ya se haya movido.
+ * hasta 2 s, hasta que la posición quede quieta unos cuadros, salvo que la persona toque la pantalla. (Antes se miraba
+ * si la posición había cambiado: también cambia sola cuando la pantalla nueva se dibuja un instante después, y entonces
+ * la lista quedaba en otro lugar; 23-12-2026.)
  */
+const GESTOS = ['pointerdown', 'touchstart', 'wheel', 'keydown'];
+let dejarDeVolver = null;
 function volverA(y) {
+  dejarDeVolver?.();
   window.scrollTo(0, 0);
   if (!y) return;
   const hasta = Date.now() + 2000;
-  let puesto = null;
+  let quieta = 0, sigue = true;
+  const fin = () => { sigue = false; GESTOS.forEach((g) => window.removeEventListener(g, fin)); };
+  dejarDeVolver = fin;
+  GESTOS.forEach((g) => window.addEventListener(g, fin, { passive: true }));
   const paso = () => {
-    if (puesto != null && Math.abs(window.scrollY - puesto) > 2) return;   // la persona se movió
-    window.scrollTo(0, y);
-    puesto = window.scrollY;
-    if (Math.abs(puesto - y) > 2 && Date.now() < hasta) requestAnimationFrame(paso);
+    if (!sigue) return;
+    if (Math.abs(window.scrollY - y) > 2) { window.scrollTo(0, y); quieta = 0; } else quieta++;
+    if (quieta < 12 && Date.now() < hasta) requestAnimationFrame(paso); else fin();
   };
   requestAnimationFrame(paso);
 }
