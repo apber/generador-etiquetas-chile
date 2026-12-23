@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { sinTildes, filtrarPorNombre, esDeInternet } from '../app/js/buscar.js';
 import { masIntenso } from '../app/js/prueba-color.js';
 
-const prods = ['Chía', 'Nuez de Brasil', 'Nueces', 'Maní con sal', 'Té verde terrenal'].map((n) => ({ product_name: n }));
+const prods = ['Chía', 'Nuez de Brasil', 'Nueces', 'Maní con sal', 'Té verde del cerro'].map((n) => ({ product_name: n }));
 
 test('buscar: sin tildes ni mayúsculas y en cualquier parte del nombre', () => {
   assert.equal(sinTildes('  Té  VERDE '), 'te verde');
