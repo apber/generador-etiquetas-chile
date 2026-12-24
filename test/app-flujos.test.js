@@ -131,7 +131,7 @@ test('etiqueta de respaldo: avisa corto, deja imprimir, no se guarda y mide igua
     await guardada(pg, id, { peso: PESO[id], variante: {} });
     const s = await pg.evaluate((x) => window.__etiquetas.vistaPrevia(x.id, { peso: x.peso, variante: {} }), { id, peso: PESO[id] });
     assert.ok(s.guardada, id);
-    for (const k of ['backLengthMm', 'variant']) assert.deepEqual(locales[id][k], s.result[k], `${id}: ${k}`);
+    for (const k of ['lengthMm', 'variant']) assert.deepEqual(locales[id][k], s.result[k], `${id}: ${k}`);
   }
   assert.deepEqual(errores, []);
   await ctx.close();
@@ -317,6 +317,11 @@ test('infusión sin tabla: la vista previa sin tabla, «Tabla nutricional» en Q
   const { ctx, pg, ir, errores } = await abrir();
   const v = await pg.evaluate(() => window.__etiquetas.vistaPrevia('hierba-demo', { peso: 50, variante: {} }));
   assert.ok(v.html && !v.html.includes('INFORMACIÓN NUTRICIONAL'));
+  // El reverso va en dos columnas y «Ver el reverso en grande» muestra una en cada mitad (24-12-2026)
+  assert.match(v.result.variant, /^no-table@/);
+  await ir('/productos/hierba-demo/grande');
+  await pg.getByRole('heading', { name: 'Datos y fechas' }).waitFor();
+  await pg.getByRole('heading', { name: 'Marca y redes' }).waitFor();
   await ir('/productos/hierba-demo/lleva');
   await pg.getByText(/Este producto no lleva tabla: es una infusión sin otros ingredientes/).waitFor();
   await ir('/productos/hierba-demo/datos');
@@ -541,7 +546,7 @@ test('nombre científico en cursiva: la etiqueta del dispositivo mide lo mismo q
   await guardada(pg, 'hierba-demo', { peso: 50, variante: {} });
   const servidorV = await vista();
   assert.equal([...servidorV.html.matchAll(/<i>/g)].length, 6);
-  for (const k of ['backLengthMm', 'variant']) assert.deepEqual(local.result[k], servidorV.result[k], k);
+  for (const k of ['lengthMm', 'variant', 'split']) assert.deepEqual(local.result[k], servidorV.result[k], k);
   assert.deepEqual(errores, []);
   await ctx.close();
 });
@@ -558,6 +563,170 @@ test('eliminar y «Deshacer» enseguida: el archivo deja de estar por borrarse e
   await pg.waitForFunction(() => window.__etiquetas.estado.products.has('chia'));
   assert.equal(await bd(async (b) => (await b.todos('borrado:')).length), 0);
   assert.equal(await bd(async (b) => (await b.leer('f:products/chia.json')).pendiente), true);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+// ---- 24-12-2026 (decisiones-3 (73)) ----
+test('buscador: la ✕ (48 px) se ve también sin escribir, borra sin abrir el teclado y no lo cierra si estaba abierto', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  for (const r of ['/imprimir', '/productos']) {
+    await ir(r);
+    const campo = pg.getByLabel('Buscar producto'), equis = pg.getByRole('button', { name: 'Borrar búsqueda' });
+    const conFoco = () => campo.evaluate((c) => document.activeElement === c);
+    await campo.waitFor();
+    assert.equal(await equis.count(), 0);
+    await campo.fill('pas');
+    await campo.blur();
+    const b = await caja(equis);
+    assert.ok(b.width >= 48 && b.height >= 48, `${b.width} × ${b.height}`);
+    await equis.tap();
+    assert.deepEqual([await campo.inputValue(), await conFoco(), await equis.count()], ['', false, 0]);
+    await campo.tap();
+    await campo.fill('pas');
+    await equis.tap();
+    assert.deepEqual([await campo.inputValue(), await conFoco()], ['', true]);
+  }
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('buscar un producto que no existe: se agrega con el nombre ya escrito y se vuelve a la búsqueda o a su ficha', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const campo = pg.getByLabel('Buscar producto'), nombre = pg.getByLabel('Nombre del producto');
+  const agregar = pg.getByRole('button', { name: /^Agregar «/ });
+  // Con 2 letras o con algo parecido fuera del filtro no se ofrece
+  await campo.fill('zz');
+  await pg.getByText('No hay productos con «zz». Revisa cómo lo escribiste.').waitFor();
+  assert.equal(await agregar.count(), 0);
+  await campo.fill('');
+  await pg.getByRole('button', { name: 'Filtros', exact: true }).click();
+  await pg.getByRole('button', { name: /^Sin datos/ }).click();
+  await campo.fill('almendra');
+  await pg.getByText('No hay productos con «almendra» en «Sin datos».').waitFor();
+  assert.equal(await agregar.count(), 0);
+  // Desde Imprimir, con el filtro puesto y el nombre corregido al confirmar: se vuelve a la lista y el producto se ve
+  await campo.fill('  nueses pecanas ');
+  await agregar.click();
+  await pg.getByRole('heading', { name: 'Agregar producto' }).waitFor();
+  assert.equal(await nombre.inputValue(), 'Nueses pecanas');
+  await nombre.fill('Nueces pecanas');
+  await pg.getByRole('button', { name: 'Agregar producto' }).click();
+  await pg.getByText('Producto agregado.').waitFor();
+  await pg.getByRole('button', { name: 'Una etiqueta más de Nueces pecanas' }).click();
+  assert.deepEqual([await pg.evaluate(() => location.hash), await campo.inputValue()], ['#/imprimir', 'Nueces pecanas']);
+  assert.equal((await ficha(pg, 'nueces-pecanas')).status, 'pending');
+  // «Volver» deja la búsqueda como estaba; desde Productos se abre la ficha
+  await ir('/productos');
+  await campo.fill('té/hierba 50%');
+  await agregar.click();
+  assert.equal(await nombre.inputValue(), 'Té/hierba 50%');
+  await pg.getByRole('button', { name: 'Volver a la búsqueda' }).click();
+  await pg.getByText('No hay productos con «té/hierba 50%». Revisa cómo lo escribiste o agrégalo.').waitFor();
+  await agregar.click();
+  await pg.getByRole('button', { name: 'Agregar producto' }).click();
+  await pg.getByRole('heading', { name: 'Té/hierba 50%' }).waitFor();
+  assert.match(await pg.evaluate(() => location.hash), /^#\/productos\/te-hierba-50$/);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se contrae y sin nada elegido no se ve', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const boton = pg.locator('.fab');
+  const a = async (y) => { await pg.evaluate((v) => window.scrollTo(0, v), y); await pg.waitForTimeout(400); };
+  const ver = async () => {
+    const b = await caja(boton), ancho = await pg.evaluate(() => [innerWidth, document.documentElement.scrollWidth]);
+    assert.deepEqual(ancho, [360, 360], 'nada se sale de la pantalla');
+    assert.ok(Math.abs(360 - 16 - (b.x + b.width)) < 1.5, `a la derecha: ${b.x + b.width}`);
+    return b;
+  };
+  const texto = (l) => boton.locator(l).evaluate((e) => (getComputedStyle(e).opacity === '1' ? e.innerText.replace(/\s+/g, ' ').trim() : null));
+  const FIN = 1e6;
+
+  // Sin nada elegido: arriba dice qué hacer; al bajar no se ve
+  assert.equal(await texto('.fab-largo'), 'Revisar e imprimir Toca + en un producto');
+  await a(300);
+  assert.equal(await boton.isVisible(), false);
+  // Con etiquetas elegidas
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mani-tostado': { n: 12, peso: 100, variante: {} } }));
+  await boton.waitFor();
+  const corto = await ver();
+  assert.deepEqual([await texto('.fab-largo'), await texto('.fab-corto')], [null, 'Imprimir 12']);
+  assert.ok(corto.width < 160 && corto.height >= 56, `${corto.width} × ${corto.height}`);
+  assert.match(await boton.getAttribute('aria-label'), /^Revisar e imprimir: 12 etiquetas · \d hojas carta$/);   // el nombre completo también contraído
+  await a(FIN);
+  const largo = await ver();
+  assert.ok(largo.width > corto.width + 80);
+  assert.match(await texto('.fab-largo'), /^Revisar e imprimir 12 etiquetas · \d hojas carta$/);
+  const ultima = await caja(pg.locator('.item').last());
+  assert.ok(ultima.y + ultima.height <= largo.y, 'al final no tapa la última fila');
+  // Al achicarse la lista (sin bajar ni subir) vuelve a verse con su texto
+  await a(300);
+  await pg.getByLabel('Buscar producto').evaluate((c) => { c.value = 'tostado'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+  await pg.waitForFunction(() => !document.querySelector('.flota').classList.contains('corto'));
+  await boton.tap();
+  await pg.getByRole('heading', { name: /Revisa/ }).waitFor();
+
+  await ir('/productos');
+  await pg.getByRole('heading', { name: 'Productos' }).waitFor();
+  assert.equal(await texto('.fab-largo'), 'Agregar producto');
+  await a(300);
+  const mas = await ver();
+  assert.ok(Math.abs(mas.width - 58) < 1.5 && Math.abs(mas.height - 58) < 1.5, `${mas.width} × ${mas.height}`);
+  await pg.getByRole('button', { name: 'Agregar producto' }).tap();
+  await pg.getByRole('heading', { name: 'Fotos de la bolsa del proveedor' }).waitFor();
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('logo: se baja desde el logo de arriba y desde Ajustes; cada archivo va a su uso por su tamaño', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const poner = (archivos) => pg.evaluate(async (l) => {
+    const png = (px) => new Promise((ok) => { const c = document.createElement('canvas'); c.width = px; c.height = px; c.toBlob(ok); });
+    await window.__etiquetas.importar(await Promise.all(l.map(async ([ruta, px]) => ({ ruta, contenido: px ? await png(px) : { logo: 'logo.png', seals: {}, icons: {} } }))));
+  }, archivos);
+  const arriba = pg.getByRole('button', { name: 'Logo de Frutos Demo: compartir o guardar' });
+  // Sin archivos para bajar: el logo es solo una imagen y Ajustes no lleva la fila
+  await poner([['marca/assets.json'], ['marca/logo.png', 100]]);
+  await pg.getByRole('img', { name: 'Logo de Frutos Demo' }).waitFor();
+  await ir('/ajustes');
+  await pg.getByRole('heading', { name: 'Ajustes' }).waitFor();
+  assert.deepEqual([await arriba.count(), await pg.getByRole('button', { name: /^Logo/ }).count()], [0, 0]);
+
+  await poner([['marca/descargas/a_grande.png', 2400], ['marca/descargas/b_chico.png', 1080], ['marca/descargas/c_mas_chico.png', 300]]);
+  for (const s of ['imprimir', 'productos', 'ajustes']) {
+    await ir(`/${s}`);
+    await arriba.click();
+    await pg.getByRole('heading', { name: 'Logo de Frutos Demo' }).waitFor();
+    await pg.getByRole('button', { name: 'Volver' }).click();
+    assert.equal(await pg.evaluate(() => location.hash), `#/${s}`);
+  }
+  await pg.getByRole('button', { name: /^Logo Para redes sociales/ }).click();
+  await pg.evaluate(() => { window.__c = []; navigator.canShare = () => true; navigator.share = async (d) => { window.__c.push([d.files[0].name, d.files[0].type]); }; });
+  await pg.getByRole('button', { name: 'Compartir: Para redes sociales' }).click();
+  await pg.getByRole('button', { name: 'Compartir: Para la imprenta' }).click();
+  await pg.waitForFunction(() => window.__c.length === 2);
+  assert.deepEqual(await pg.evaluate(() => window.__c), [['b_chico.png', 'image/png'], ['a_grande.png', 'image/png']]);
+  const bajados = [];
+  pg.on('download', (d) => bajados.push(d.suggestedFilename()));
+  await pg.getByRole('button', { name: 'Guardar: Para la imprenta' }).dblclick();   // dos toques: un solo archivo
+  await pg.getByText('El logo quedó en Descargas.').waitFor();
+  await pg.waitForTimeout(400);
+  assert.deepEqual(bajados, ['a_grande.png']);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('la etiqueta va entera en «Así salen las hojas» y el verde de una fila elegida respeta las esquinas', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'almendras-chocolate': { n: 1, peso: 50, variante: {} } }));
+  const fila = pg.locator('.item.si');
+  await fila.waitFor();
+  assert.equal(await fila.evaluate((e) => getComputedStyle(e).borderTopLeftRadius), '12.5px');
+  await ir('/imprimir/revisar');
+  // La línea de corte cae en el filo del recorte: a ciertos anchos, el recorte redondeado la borraba
+  assert.equal(await pg.locator('.hoja .etq-escala').first().evaluate((e) => getComputedStyle(e).overflow), 'visible');
   assert.deepEqual(errores, []);
   await ctx.close();
 });

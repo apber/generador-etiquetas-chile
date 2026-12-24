@@ -19,6 +19,7 @@ import { LABEL_FONTS } from '../../../src/render/label-pdf.js';
 import { MM } from '../../../src/template/geometry.js';
 import { GuiaTelefono } from './impresora.js';
 import { PedidosDev } from '../pedidos-dev.js';
+import { compartirArchivo, guardarArchivo } from '../archivos.js';
 
 export const esTelefono = () => /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 
@@ -123,8 +124,8 @@ export function Elegir() {
   };
   const resumen = t ? T.imprimir.resumen(pl(t, 'etiqueta', 'etiquetas'), h ? pl(h.hojas, 'hoja', 'hojas') : '…') : T.imprimir.tocaMas;
   return html`<${Pantalla} sec="imprimir" raiz titulo=${T.imprimir.titulo}
-    fijo=${hay && html`<${Btn} deshabilitado=${!t} alDeshabilitado=${() => avisar(T.imprimir.eligeUna)} onClick=${() => ir('/imprimir/revisar')}>
-      <span>${T.imprimir.revisarImprimir}</span><small>${resumen}</small><//>`}>
+    flota=${hay && { ico: 'imp', texto: T.imprimir.revisarImprimir, detalle: resumen, corta: T.imprimir.corta, n: t,
+      apagado: !t, alApagado: () => avisar(T.imprimir.eligeUna), onClick: () => ir('/imprimir/revisar') }}>
     <${PedidosDev} />
     ${!tel && estado.paraImprimir.length > 0 && html`<section class="grupo"><h2>${T.imprimir.paraImprimir(estado.paraImprimir.length)}</h2>
       <div class="tarjeta lista">${estado.paraImprimir.map((tr, i) => html`<${Fila} key=${tr.id} primera=${i === 0} n=${T.imprimir.mandada}
@@ -388,20 +389,8 @@ async function pdfActual() {
   return ultimoPdf;
 }
 const nombreArchivo = () => `Etiquetas ${new Date().toISOString().slice(0, 10)}.pdf`;
-async function compartirPdf() {
-  const { blob } = await pdfActual();
-  const f = new File([blob], nombreArchivo(), { type: 'application/pdf' });
-  if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: nombreArchivo() }); } catch { /* cancelado */ } return true; }
-  descargar(blob);
-  return false;
-}
-function descargar(blob) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = nombreArchivo();
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-}
-async function guardarPdf() { descargar((await pdfActual()).blob); }
+async function compartirPdf() { await compartirArchivo((await pdfActual()).blob, nombreArchivo()); }
+async function guardarPdf() { guardarArchivo((await pdfActual()).blob, nombreArchivo()); }
 
 async function anotar(dispositivo) {
   const x = ultimoPdf;

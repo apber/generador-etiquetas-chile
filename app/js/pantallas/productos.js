@@ -31,7 +31,7 @@ export function Lista() {
   const filaComp = (p) => html`<div class="prod-fila"><button type="button" class="prod-btn" onClick=${() => ir(`/productos/${p.id}`)}>
     <span class="n">${p.product_name}</span><${Ico} n="sig" /></button></div>`;
   return html`<${Pantalla} sec="productos" raiz titulo=${T.productos.titulo}
-    fijo=${html`<${Btn} onClick=${() => ir('/nuevo')}><span class="fila-ico"><${Ico} n="mas" />${T.productos.agregar}</span><//>`}>
+    flota=${{ ico: 'mas', texto: T.productos.agregar, onClick: () => ir('/nuevo') }}>
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ajustes.codigos} d=${T.ajustes.codigosD(c.total, c.asignados.length, c.libres.length)} onClick=${() => ir('/codigos')} />
       <${Fila} n=${T.ajustes.colores} d=${T.ajustes.coloresD(conAro().filter((p) => p.ring_color).length, libres().length)} onClick=${() => ir('/colores')} />
@@ -153,10 +153,11 @@ export function Grande({ id }) {
   const p = estado.products.get(id);
   const v = usePrevia(id, {});
   if (!p) return html`<${NoEsta} />`;
+  const [uno, dos] = v?.result?.split ? T.etiqueta.columnas(Boolean(v.datos.barcode)) : T.etiqueta.mitades;
   return html`<${Pantalla} sec="productos" titulo=${T.etiqueta.reverso}
     cab=${html`<${Cab} volver=${`/productos/${id}/etiqueta`} donde=${p.product_name} />`}>
-    ${v?.html ? html`<div class="grupo"><h2>${T.etiqueta.mitad1}</h2><div class="previa"><${VistaEtiqueta} vista=${v} zona="mitad1" alt=${T.etiqueta.mitad1} /></div></div>
-      <div class="grupo"><h2>${T.etiqueta.mitad2}</h2><div class="previa"><${VistaEtiqueta} vista=${v} zona="mitad2" alt=${T.etiqueta.mitad2} /></div></div>`
+    ${v?.html ? html`<div class="grupo"><h2>${uno}</h2><div class="previa"><${VistaEtiqueta} vista=${v} zona="mitad1" alt=${uno} /></div></div>
+      <div class="grupo"><h2>${dos}</h2><div class="previa"><${VistaEtiqueta} vista=${v} zona="mitad2" alt=${dos} /></div></div>`
     : html`<p class="chico">${T.comun.cargando}</p>`}<//>`;
 }
 

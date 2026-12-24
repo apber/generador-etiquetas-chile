@@ -12,6 +12,7 @@ import { textoAviso } from '../avisos.js';
 import { esTelefono } from './imprimir.js';
 import { nombreCampo } from './datos.js';
 import { CampoNombre, errorNombre } from './productos.js';
+import { buscarEn } from './lista.js';
 import { limpio, pareceMezcla, fichaSoloNombre } from '../nombres.js';
 import { primerLibre } from '../colores.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
@@ -72,10 +73,11 @@ export function Fotos({ productoId = null }) {
 /**
  * Agregar un producto solo con su nombre (23-12-2026): queda «Sin datos», con su color del aro, y su etiqueta se puede
  * imprimir. Si el nombre dice que es una mezcla, se pregunta quién la arma: la propia se completa con la receta; la que
- * viene lista, con las fotos de su bolsa.
+ * viene lista, con las fotos de su bolsa. desde e inicial (24-12-2026): se llegó buscando un producto que no existe en esa
+ * sección; el nombre viene escrito y «Volver» lleva a la búsqueda.
  */
-export function SoloNombre() {
-  const [v, setV] = useState('');
+export function SoloNombre({ desde = null, inicial = '' }) {
+  const [v, setV] = useState(inicial);
   const [err, setErr] = useState(null);
   const [nuestra, setNuestra] = useState('si');
   const guardando = useRef(false);
@@ -87,14 +89,17 @@ export function SoloNombre() {
     guardando.current = true;
     const p = fichaSoloNombre(n, { productos: estado.products, color: primerLibre(), mezcla: mezcla && nuestra === 'si' });
     try { await guardarProducto(p); } catch (e) { guardando.current = false; throw e; }
-    ir(`/productos/${p.id}`, { reemplazar: true });
+    // Desde Imprimir se vuelve a la búsqueda, donde el producto (con el nombre que se confirmó) ya se puede elegir
+    if (desde === 'imprimir') { buscarEn(desde, n); ir('/imprimir', { reemplazar: true }); }
+    else ir(`/productos/${p.id}`, { reemplazar: true });
     avisar(T.nuevo.agregado, async () => {
       await eliminarProducto(p.id);
       if (location.hash.startsWith(`#/productos/${p.id}`)) ir('/productos', { reemplazar: true });
     });
   };
-  return html`<${Pantalla} sec="productos" titulo=${T.nuevo.soloNombre}
-    cab=${html`<${Cab} volver="/nuevo" etiquetaVolver="Volver a las fotos" donde=${T.nuevo.donde} />`}>
+  const cab = desde ? html`<${Cab} volver=${`/${desde}`} etiquetaVolver=${T.nuevo.volverBusqueda} donde=${T.secciones[desde]} />`
+    : html`<${Cab} volver="/nuevo" etiquetaVolver="Volver a las fotos" donde=${T.nuevo.donde} />`;
+  return html`<${Pantalla} sec=${desde ?? 'productos'} titulo=${desde ? T.nuevo.agregar : T.nuevo.soloNombre} cab=${cab}>
     <p>${T.nuevo.soloNombreD}</p>
     <${CampoNombre} valor=${v} error=${err} ejemplo=${T.nuevo.nombreEj} onCambio=${(x) => { setV(x); setErr(null); }} onIntro=${agregar} />
     ${mezcla && html`<div class="grupo"><h2 id="t-mezcla">${T.nuevo.mezclaT}</h2>

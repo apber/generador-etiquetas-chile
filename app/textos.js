@@ -11,7 +11,7 @@ const laImpresora = () => (M.marcaImpresora ? `La ${M.marcaImpresora}` : 'La imp
 const enLista = (x) => x.join(', ').replace(/, ([^,]*)$/, ' y $1');
 
 export const T = {
-  app: { nombre: 'Etiquetas', get logo() { return `Logo de ${M.marca}`; } },
+  app: { nombre: 'Etiquetas' },
   comun: {
     volver: 'Volver', deshacer: 'Deshacer', cancelar: 'Cancelar', guardar: 'Guardar', cargando: 'Cargando…',
     sinConexion: 'Sin conexión a internet', reintentar: 'Intentar de nuevo',
@@ -57,7 +57,7 @@ export const T = {
     cuantas: (n, p) => `${n} etiquetas de ${p}`,
     cambiarPeso: (p, d) => `${p}: ${d}. Cambiar el peso`,
     recetaVez: 'receta de esta vez',
-    revisarImprimir: 'Revisar e imprimir',
+    revisarImprimir: 'Revisar e imprimir', corta: 'Imprimir',   // corta: al bajar la lista, con el número
     resumen: (et, hojas) => `${et} · ${hojas} carta`,
     tocaMas: 'Toca + en un producto',
     eligeUna: 'Elige al menos una etiqueta: toca + en un producto.',
@@ -267,7 +267,8 @@ export const T = {
   // ---- Listas de Imprimir y Productos (14-12-2026) ----
   lista: {
     buscar: 'Buscar producto', buscarEj: 'Ej.: nueces',
-    sinResultados: (q) => `No hay productos con «${q}». Revisa cómo lo escribiste.`,
+    sinResultados: (q, agregar) => `No hay productos con «${q}». Revisa cómo lo escribiste${agregar ? ' o agrégalo' : ''}.`,
+    agregar: (n) => `Agregar «${n}»`,
     borrar: 'Borrar búsqueda',
     revisar: 'Revisar', revisarAria: (p) => `Revisar ${p}`,
     internet: 'Los datos son de internet. Para que la etiqueta sea correcta, revísalos con la bolsa de tu proveedor.',
@@ -331,7 +332,8 @@ export const T = {
     sinLinea: (l) => `Sale sin la línea «${l}» hasta que la completes.`,
     enGrande: 'Ver el reverso en grande',
     pesoNota: (peso) => `El peso neto se elige al imprimir. Aquí se ve con ${peso}.`,
-    mitad1: 'Ingredientes y código', mitad2: 'Tabla y redes',
+    mitades: ['Ingredientes y código', 'Tabla y redes'],
+    columnas: (codigo) => (codigo ? ['Datos, fechas y redes', 'Marca y código'] : ['Datos y fechas', 'Marca y redes']),   // sin tabla
     noGuardada: 'Vista hecha en este dispositivo. La etiqueta impresa la prepara el servidor y puede variar en detalles.',
   },
   lleva: {
@@ -490,7 +492,7 @@ export const T = {
     mezclaT: '¿Quién arma esta mezcla?',
     mezclaNuestra: 'La armamos nosotros', mezclaNuestraD: 'Después eliges qué productos lleva y cuánto de cada uno.',
     mezclaLista: 'Viene lista del proveedor', mezclaListaD: 'Después le sacas fotos a la bolsa.',
-    agregar: 'Agregar producto',
+    agregar: 'Agregar producto', volverBusqueda: 'Volver a la búsqueda',
     agregado: 'Producto agregado.',
     leer: (n) => `Leer ${n === 1 ? 'la foto' : `las ${n} fotos`}`,
     leerIgual: 'Leer igual',
@@ -538,6 +540,16 @@ export const T = {
     salir: 'Salir de la cuenta',
     // La versión sale de package.json al publicar (scripts/app-entorno.mjs); en dev, además el commit
     version: (v, c, e) => `Versión ${v ?? 'en desarrollo'}${c && /beta/.test(v ?? '') ? ` (${c})` : ''} · ${e}`,
+  },
+  logo: {
+    get titulo() { return `Logo de ${M.marca}`; },
+    get abrir() { return `Logo de ${M.marca}: compartir o guardar`; },
+    fila: 'Logo', filaD: 'Para redes sociales y para la imprenta',
+    redes: 'Para redes sociales', redesD: 'Foto de perfil y publicaciones de Instagram, Facebook y WhatsApp.',
+    imprenta: 'Para la imprenta', imprentaD: 'Carteles, pendones, tarjetas o bolsas. Mándalo por correo: WhatsApp le baja la calidad.',
+    compartir: 'Compartir', guardar: 'Guardar', descargar: 'Descargar',
+    guardado: 'El logo quedó en Descargas.',
+    sinArchivos: 'Todavía no hay archivos del logo para bajar.',
   },
   codigos: {
     titulo: 'Códigos de barras',

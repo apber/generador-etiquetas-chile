@@ -12,6 +12,9 @@ import { buildLabelData } from './label-data.js';
 /** Cambia cuando cambia la plantilla: todas las etiquetas hechas se vuelven a hacer. */
 export const LABEL_TEMPLATE_VERSION = 'v0.8-app3';   // app3: letra del aro blanca o café y texto en el color del aro solo si se lee (18-11-2026); app2: destacado de una línea a 8 px
 
+/** Cambia cuando cambia solo el reverso sin tabla nutricional: se vuelven a hacer esas etiquetas y no las demás. */
+const NO_TABLE_VERSION = 'sin-tabla-2';   // 2: dos columnas (24-12-2026)
+
 export const LABELS_FOLDER = 'etiquetas';
 export const labelFiles = (key) => ({ meta: `${LABELS_FOLDER}/${key}.json`, pdf: `${LABELS_FOLDER}/${key}.pdf` });
 
@@ -98,7 +101,8 @@ export function brandFingerprint(assets, hashes) {
 export async function labelKey(labelData, company, brand) {
   const { alerts, blocking, ...datos } = labelData;
   const { barcodes, ...empresa } = company ?? {};   // la lista de códigos libres no sale en la etiqueta
-  return (await sha256Hex(JSON.stringify([LABEL_TEMPLATE_VERSION, datos, empresa, brand]))).slice(0, 32);
+  const plantilla = datos.nutrition ? LABEL_TEMPLATE_VERSION : `${LABEL_TEMPLATE_VERSION} ${NO_TABLE_VERSION}`;
+  return (await sha256Hex(JSON.stringify([plantilla, datos, empresa, brand]))).slice(0, 32);
 }
 
 /** Lo que se guarda junto al PDF (etiquetas/<clave>.json). */

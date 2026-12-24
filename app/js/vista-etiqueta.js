@@ -7,8 +7,9 @@ export const ZONAS = {
   frente: (r) => ({ x0: STRIP.foldLeft - 1, x1: STRIP.tailEnd + 1, y0: 0, y1: Math.min(r.cut + 1, 152) }),
   reverso: (r) => ({ x0: r.freeEnd - 1, x1: STRIP.foldLeft + 1, y0: 0, y1: r.cut + 1 }),
   tira: (r) => ({ x0: r.freeEnd - 0.75, x1: STRIP.tailEnd + 0.75, y0: 0, y1: r.cut + 0.75 }),
-  mitad1: (r) => ({ x0: r.freeEnd - 1, x1: 200, y0: 0, y1: r.cut + 1 }),
-  mitad2: (r) => ({ x0: 186, x1: STRIP.foldLeft + 1, y0: 0, y1: r.cut + 1 }),
+  // Sin tabla, el reverso va en dos columnas: la división cae entre ellas (24-12-2026)
+  mitad1: (r) => ({ x0: r.freeEnd - 1, x1: r.split ?? 200, y0: 0, y1: r.cut + 1 }),
+  mitad2: (r) => ({ x0: r.split ?? 186, x1: STRIP.foldLeft + 1, y0: 0, y1: r.cut + 1 }),
 };
 
 export function VistaEtiqueta({ vista, zona = 'frente', alt }) {

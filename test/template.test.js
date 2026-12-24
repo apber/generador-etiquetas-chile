@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { ean13Modules, ean13Svg } from '../src/template/ean13-svg.js';
 import { qrMatrix, qrSvg } from '../src/template/qr-svg.js';
 import { VARIANTS } from '../src/template/back.js';
+import { NO_TABLE_SCALES } from '../src/template/back-no-table.js';
+import { bindWords } from '../src/template/html.js';
 import { lengthMm, cutFor, MM } from '../src/template/geometry.js';
 import { labelMarkup } from '../src/template/label.js';
 import { frontParts } from '../src/template/front.js';
@@ -142,7 +144,7 @@ test('layout in the browser: every demo label gets a length, nothing passes the 
     const t = await r.render(sinTabla, store.company);
     assert.ok(t.result.check <= 0.01 && t.result.lengthMm >= 35, `${t.result.lengthMm} mm`);
     assert.doesNotMatch(t.html, /INFORMACIÓN NUTRICIONAL/);
-    assert.match(t.html, /<b>PREPARACIÓN:<\/b> 1 cucharadita en 1 taza de agua hirviendo\./);
+    assert.match(t.html.replaceAll('&nbsp;', ' '), /<b>PREPARACIÓN:<\/b> 1 cucharadita en 1 taza de agua hirviendo\./);
   } finally { await r.close(); }
 });
 
@@ -163,3 +165,56 @@ test('a barcode with a wrong check digit leaves the space blank, with no text (1
   const old = labelMarkup(d, store.company, { barcode: '0000000000001', missingBarcode: 'placeholder' });
   assert.match(old.html, /SIN CÓDIGO/);
 });
+
+test('short words go with the next one and numbers with their word or unit, also in HTML', () => {
+  const show = (t) => bindWords(t).replaceAll('\u00a0', '~');
+  assert.equal(show('TÉ ROJO AROMAS DEL BOSQUE'), 'TÉ ROJO AROMAS DEL~BOSQUE');
+  assert.equal(show('pétalos de la malva y ají, 5 a 10 g (con tapa)'), 'pétalos de~la~malva y~ají, 5 a~10~g (con~tapa)');
+  assert.equal(show('Calle Ficticia 123, casa 10, Ciudad'), 'Calle Ficticia~123, casa~10, Ciudad');
+  const tags = '<div style="font-weight: 800; margin-top: calc(2.6px * min(var(--k), 1.5))"><b>INGREDIENTES:</b> <span style="white-space: nowrap">(<i>Mentha</i> x)</span>';
+  assert.equal(show(`${tags} o rosa</div>`), `${tags} o~rosa</div>`);
+});
+
+// Back in two columns (24-12-2026): infusions, spices and products without data
+const herb = (d, words = ['hojas de hierba demo'], x = {}) => ({ ...d, barcode: null, nutrition: null, tableExemption: { kind: 'stimulant', applies: true, voluntary: false },
+  ingredients: { segments: [{ text: `${words.join(', ')} (` }, { text: 'Planta ficticia', italic: true }, { text: ')' }] }, usageInstructions: '1 cucharadita en 1 taza de agua hirviendo', ...x });
+
+test('markup without a table: one more variant, with its letter sizes, before the 44 of the other labels', () => {
+  const store = loadFolder(DEMO_FOLDER);
+  const d = buildLabelData(store, { productId: 'mani-tostado' });
+  const ids = (x) => [...labelMarkup(x, store.company).html.matchAll(/data-variant="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids(d), VARIANTS.map((v) => v.id));
+  assert.deepEqual(ids(herb(d)), ['no-table', ...VARIANTS.map((v) => v.id)]);
+  assert.deepEqual([NO_TABLE_SCALES[0], NO_TABLE_SCALES.at(-1)], [1.5, 1]);
+});
+
+test('layout without a table: the biggest letter that fits in the minimum length, never longer than the panel at full width', { skip: !renderer && 'Chromium not installed (npx playwright install chromium)' }, async () => {
+  const store = loadFolder(DEMO_FOLDER);
+  const d = buildLabelData(store, { productId: 'mani-tostado' });
+  const r = await renderer();
+  const shortest = (result, f) => Math.min(...result.candidates.filter((c) => f(c.id.startsWith('no-table'))).map((c) => c.lengthMm));
+  const many = (n) => Array.from({ length: n }, (_, i) => `pétalos de flor demo ${i}`);
+  try {
+    const few = (await r.render(herb(d, undefined, { usageInstructions: null }), store.company)).result;
+    const normal = (await r.render(herb(d), store.company)).result;
+    const long = (await r.render(herb(d, many(18)), store.company)).result;
+    const longest = (await r.render(herb(d, many(60)), store.company)).result;
+    const code = await r.render(herb(d, undefined, { barcode: '2000000000008' }), store.company);
+    const k = (x) => Number(x.variant.split('@')[1]);
+    for (const x of [few, normal, code.result]) assert.deepEqual([x.variant.split('@')[0], x.lengthMm], ['no-table', 39.8]);
+    assert.ok(k(few) > k(normal) && k(normal) > 1, `${few.variant}, ${normal.variant}`);
+    // The next bigger letter does not fit in that length
+    assert.ok(normal.candidates.find((c) => c.id === `no-table@${NO_TABLE_SCALES[NO_TABLE_SCALES.indexOf(k(normal)) - 1]}`).lengthMm > 39.8);
+    // With a longer text the letter is today's and the label grows; with a very long one, the panel at full width is shorter
+    assert.equal(long.variant, 'no-table@1');
+    assert.ok(long.lengthMm > 39.8 && long.lengthMm < shortest(long, (columns) => !columns));
+    assert.ok(!longest.variant.startsWith('no-table') && longest.lengthMm < shortest(longest, (columns) => columns));
+    for (const x of [few, normal, long, longest, code.result]) assert.ok(x.check <= 0.01, `${x.variant}: ${x.check}`);
+    // The previews divide the back between the two columns; the code stays in the right one
+    assert.ok(normal.split > normal.regions.left.right - 4 && normal.split < normal.regions.right.left);
+    assert.ok(code.result.split > normal.split);
+    assert.match(code.html, /aria-label="Código de barras 2000000000008"/);
+    assert.equal(longest.split, undefined);
+  } finally { await r.close(); }
+});
+

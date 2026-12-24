@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
-import { limpio, idLibre, descripcionDe, conEseNombre, pareceMezcla, fichaSoloNombre, conOtroNombre } from '../app/js/nombres.js';
+import { limpio, comoNombre, idLibre, descripcionDe, conEseNombre, pareceMezcla, fichaSoloNombre, conOtroNombre } from '../app/js/nombres.js';
 import { workingRecord } from '../src/working-record.js';
 
 const ajv = addFormats(new Ajv2020({ allErrors: true, strict: false }));
@@ -85,3 +85,6 @@ test('cambiar nombre: los ingredientes que puso la app por el nombre de una plan
 });
 
 test('limpio: espacios y saltos de línea', () => { assert.equal(limpio(' Mix\n tropical  '), 'Mix tropical'); });
+test('lo buscado como nombre: sin espacios de más y con mayúscula al principio', () => {
+  assert.deepEqual([' nueces  pecanas', 'ñoquis', 'Té VERDE', ''].map(comoNombre), ['Nueces pecanas', 'Ñoquis', 'Té VERDE', '']);
+});

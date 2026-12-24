@@ -8,7 +8,7 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   la empresa (`company.json` y `app.json`).
 - **Datos:** en el dispositivo (IndexedDB, `app/js/datos/almacen.js`) y en una carpeta de OneDrive con los mismos
   archivos que usa Node: `company.json`, `products/<id>.json`, `marca/assets.json` y sus imágenes, más lo que agrega la
-  app: `app.json` (opcional, p. ej. `{ "impresora": "Nombre de la impresora en Windows", "papel": "papel fotográfico autoadhesivo",
+  app: `marca/descargas/` (opcional: los logos que se pueden bajar; ver «Logo para bajar»), `app.json` (opcional, p. ej. `{ "impresora": "Nombre de la impresora en Windows", "papel": "papel fotográfico autoadhesivo",
   "marcaImpresora": "epson" }`; se cambia en Ajustes → Impresora), `etiquetas/`, `registro/impresiones.json`,
   `para-imprimir/`, `fotos/<id>/`, `lecturas/<id>/` y `pedidos/<id>.json` (datos que alguien debe completar); opcional,
   `referencias/alimentos.json` (alimentos revisados propios, con el formato de `data/reference-foods.json`). La sincronización (`app/js/datos/onedrive.js`) sube lo cambiado y
@@ -20,7 +20,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   que se hace una sola vez y queda en la carpeta de datos como `etiquetas/<clave>.pdf` y `etiquetas/<clave>.json` (la
   etiqueta en HTML, sus medidas y de qué presentación es), así que se sincroniza con el otro dispositivo. La clave
   (`src/app-label.js`) cambia si cambia algo de lo que sale en la etiqueta: los datos, la empresa, el contenido de las
-  imágenes de marca o la plantilla (`LABEL_TEMPLATE_VERSION`). Solo una etiqueta que no está hecha se le pide al
+  imágenes de marca o la plantilla (`LABEL_TEMPLATE_VERSION`; en las etiquetas sin tabla, también `NO_TABLE_VERSION`).
+  Solo una etiqueta que no está hecha se le pide al
   servidor (`src/render/label-pdf.js`); al hacerse una nueva, se borra la anterior de esa presentación. La hoja la arma
   el dispositivo sin internet (`src/sheet/compose-pdf.js`, pdf-lib) con el mismo plan que `npm run sheet`. La vista
   previa usa la etiqueta hecha o, si no hay, la maqueta en el mismo dispositivo.
@@ -37,12 +38,13 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   este computador las etiquetas de todas las presentaciones de los productos activos (y de cada variante de una mezcla
   con ficha) con la misma clave y el mismo PDF que el servidor, y las deja en `<carpeta>/etiquetas/`; las que ya están
   no se repiten y `--limpiar` borra las que ya no corresponden. Se sube esa carpeta a OneDrive y la app las tiene sin
-  internet. **Al cambiar la plantilla, subir `LABEL_TEMPLATE_VERSION`** (si no, quedan en uso PDF viejos) y volver a
-  correr el script.
+  internet. **Al cambiar la plantilla, subir `LABEL_TEMPLATE_VERSION`** (o solo `NO_TABLE_VERSION`, si cambia nada más que
+  el reverso sin tabla; si no, quedan en uso PDF viejos) y volver a correr el script.
 - **Listas de Imprimir y Productos (14-12-2026, `app/js/pantallas/lista.js`):** todos los productos en una sola lista
   alfabética y, al final y sin plegar, los que no se venden solos («Se usan en mezclas»; en Imprimir también se pueden
-  imprimir). Arriba, «Buscar producto» siempre visible (campo de búsqueda del sistema; filtra mientras se escribe, sin
-  tildes ni mayúsculas y por cualquier parte del nombre: `app/js/buscar.js`). Si un producto tiene algo por revisar, su
+  imprimir). Arriba, «Buscar producto» siempre visible (filtra mientras se escribe, sin tildes ni mayúsculas y por cualquier
+  parte del nombre: `app/js/buscar.js`; la ✕ que borra es propia desde el 24-12-2026, porque la del navegador es chica y solo
+  se ve mientras se escribe). Si un producto tiene algo por revisar, su
   fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: datos de
   internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
   «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez), un cuadro con el resumen, uno por
@@ -73,6 +75,18 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   «mezcla» o «surtido», pregunta quién la arma: la propia es una mezcla (se completa con la receta) y la que viene lista, un
   producto simple (con las fotos). «Cambiar nombre» usa el mismo campo y las mismas reglas; la descripción cambia con el
   nombre si decía lo mismo, y los ingredientes que la app puso por el nombre de una hierba se vuelven a mirar con el nuevo.
+- **Agregar desde la búsqueda (24-12-2026, 0.11.0-beta.9):** si ningún producto calza con lo buscado (tampoco fuera del
+  filtro) y hay 3 letras o más, la lista ofrece «Agregar «Nueces pecanas»»: abre la pantalla del nombre, con lo buscado ya
+  escrito para confirmarlo. Desde Imprimir se vuelve a la lista con el producto a la vista, listo para elegirlo; desde
+  Productos se abre su ficha.
+- **Botón principal de las listas (24-12-2026, 0.11.0-beta.9; `BotonFlotante` en `app/js/marco.js`):** «Revisar e imprimir» y
+  «Agregar producto» flotan abajo a la derecha, sobre las pestañas (`flota` en `Pantalla`). Arriba de todo y al final de la
+  lista se ven con su texto; al bajar se contraen a «Imprimir» y el número de etiquetas o a «+». Sin nada elegido, el de
+  Imprimir dice «Toca + en un producto» y al bajar no se ve. En las demás pantallas la acción sigue fija abajo (`fijo`).
+- **Logo para bajar (24-12-2026, 0.11.0-beta.9; `app/js/pantallas/logo.js`):** si la carpeta de datos tiene imágenes en
+  `marca/descargas/`, el logo de arriba se puede tocar y Ajustes muestra la fila «Logo». «Para redes sociales» es la imagen
+  más grande de menos de 2000 px de lado y «Para la imprenta», la más grande desde 2000 px. En el teléfono, «Compartir» y
+  «Guardar»; en el computador, «Descargar». Para cambiarlas basta con cambiar los archivos. Sin esa carpeta no se ve nada.
 - **Hierbas, infusiones y especias conocidas (23-12-2026, `src/reference/plants.js`):** si un producto sin datos se llama
   como una de ellas (nombre común completo o nombre científico), INGREDIENTES lleva el nombre y la especie («flor de
   Jamaica (Hibiscus sabdariffa)»), «Por confirmar», y va sin tabla. «sp.» si en el comercio se vende más de una especie con

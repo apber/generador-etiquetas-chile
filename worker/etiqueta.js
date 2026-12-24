@@ -47,8 +47,8 @@ export function devolverEtiqueta({ pdf, html, result }, cuerpo) {
     if (!uri || !uri.startsWith('data:') || !marca[k]) continue;
     h = h.split(uri.replace(/&/g, '&amp;')).join(`@marca:${marca[k]}`).split(uri).join(`@marca:${marca[k]}`);
   }
-  const { cut, freeEnd, lengthMm, variant } = result;
-  return { pdf: base64(pdf), html: h, result: { cut, freeEnd, lengthMm, variant } };
+  const { cut, freeEnd, lengthMm, variant, split } = result;
+  return { pdf: base64(pdf), html: h, result: { cut, freeEnd, lengthMm, variant, ...(split && { split }) } };
 }
 
 /**

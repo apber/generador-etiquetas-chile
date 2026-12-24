@@ -32,6 +32,7 @@ export function Ajustes() {
       <button type="button" class="cerrar" aria-label=${T.ajustes.cerrarAviso} onClick=${() => guardarAjustes({ avisoMovidos: true })}><${Ico} n="cerrar" /></button></div>`}
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ajustes.impresora} d=${T.ajustes.impresoraD(esTelefono(), telefonoListo())} onClick=${() => ir('/ajustes/impresora')} />
+      ${estado.marca?.descargas.length > 0 && html`<${Fila} n=${T.logo.fila} d=${T.logo.filaD} onClick=${() => ir('/logo/ajustes')} />`}
     </div>
     <div class="grupo"><h2 id="t-letra">${T.ajustes.letra}</h2>
       <div class="tarjeta lista" role="radiogroup" aria-labelledby="t-letra">

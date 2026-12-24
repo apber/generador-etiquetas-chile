@@ -16,6 +16,7 @@ import * as Datos from './pantallas/datos.js';
 import * as Impr from './pantallas/impresora.js';
 import * as Int from './pantallas/internet.js';
 import * as Rec from './pantallas/receta.js';
+import { Logo } from './pantallas/logo.js';
 import { anotarRuta, desplazamientoDe } from './vuelta.js';
 import { vistaPrevia } from './etiquetas.js';
 
@@ -50,7 +51,7 @@ function pantalla(r) {
   }
   if (a === 'nuevo') {
     if (!b) return html`<${Nuevo.Fotos} />`;
-    if (b === 'nombre') return html`<${Nuevo.SoloNombre} />`;
+    if (b === 'nombre') return html`<${Nuevo.SoloNombre} key=${d} desde=${c} inicial=${d} />`;   // /<sección>/<nombre>: desde el buscador
     if (b === 'lectura') return html`<${Nuevo.Lectura} key=${c} id=${c} />`;
   }
   // Códigos de barras y Colores del aro: en Productos desde el 14-12-2026 (antes en Ajustes; esas direcciones siguen)
@@ -63,6 +64,7 @@ function pantalla(r) {
     if (z === 'quitar') return html`<${Aj.Quitar} num=${y} />`;
     return html`<${Aj.Codigo} num=${y} />`;
   }
+  if (a === 'logo') return html`<${Logo} desde=${b} />`;
   if (a === 'ajustes') {
     if (!b) return html`<${Aj.Ajustes} />`;
     if (b === 'impresora') return c ? html`<${Impr.EditarImpresora} key=${c} campo=${c} />` : html`<${Impr.Impresora} />`;

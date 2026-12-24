@@ -4,9 +4,12 @@
 
 import { sinTildes } from './buscar.js';
 import { withoutPlantGuess } from '../../src/working-record.js';
+import { SHORT_WORDS } from '../../src/template/html.js';
 
 /** El nombre sin espacios de más (un salto de línea cuenta como espacio). */
 export const limpio = (x) => String(x ?? '').replace(/\s+/g, ' ').trim();
+/** Lo que se escribió en el buscador como nombre de producto: con mayúscula al principio. */
+export const comoNombre = (x) => { const n = limpio(x); return n.charAt(0).toUpperCase() + n.slice(1); };
 
 const slug = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48).replace(/-$/, '') || 'producto';
 /** Identificador (nombre del archivo) que ningún producto usa. productos: Map por id. */
@@ -18,7 +21,7 @@ export function idLibre(nombre, productos) {
 }
 
 // Palabras cortas que no quedan solas al final de una línea: van con la que sigue
-const UNIDAS = new Set(['DE', 'DEL', 'CON', 'SIN', 'Y', 'E', 'O', 'U', 'EN', 'A', 'AL', 'LA', 'EL', 'LAS', 'LOS', 'PARA', 'POR']);
+const UNIDAS = new Set(SHORT_WORDS.map((w) => w.toUpperCase()));
 /** Descripción del frente: el nombre en mayúsculas, en hasta 3 líneas de unas 18 letras. */
 export function descripcionDe(nombre) {
   const grupos = [];

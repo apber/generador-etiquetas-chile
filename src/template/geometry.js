@@ -28,6 +28,7 @@ export const BACK = {
   cut: 205.25,             // bottom edge for the base length of 54.5 mm
   limit: 202,              // useful limit of the content for the base length (0.85 mm above the cut)
   baseLengthMm: 54.5,
+  minLengthMm: 39.8,       // the cut at the height of the medallion's bottom: no back is shorter
   stepY: 112.75,           // below the front height every piece narrows (step)
   shift: MM,               // a paragraph that fits fully above the step starts 1 mm further left
   textX: 13 + 0.9454,      // text margin (v2.39: moved 0.25 mm with the shorter free end)

@@ -4,7 +4,8 @@
 //
 // The template builds several variants of the back (name in one line or on top of the panel; social block under
 // the table or in the panel; space QR → text of the two-line block from 5 to 2.5 px). The browser lays out each
-// one with the real fonts (layout.js) and keeps the shortest; on a tie, the first in VARIANTS order.
+// one with the real fonts (layout.js) and keeps the shortest; on a tie, the first in VARIANTS order. A label without a
+// table has its own variant before these (back-no-table.js).
 // Port of the measuring engine v11 (alternative "13N-aj-g").
 
 import { BACK, MM } from './geometry.js';
@@ -15,7 +16,7 @@ import { qrSvg } from './qr-svg.js';
 import { ringInk } from '../ring-colors.js';
 
 const TXT = "font-family: 'Roboto Condensed', Arial, sans-serif; font-size: 6.2px; line-height: 1.17; color: #2B1A10";
-const MONT_TITLE = 'font-family: Montserrat, sans-serif; font-weight: 800; font-size: 7px; letter-spacing: 0.5px';
+const montTitle = (k = 1) => `font-family: Montserrat, sans-serif; font-weight: 800; font-size: ${px(7, k)}px; letter-spacing: 0.5px`;
 
 export const TABLE_LABELS = {
   energy_kcal: 'Energía (kcal)', protein_g: 'Proteínas (g)', total_fat_g: 'Grasas totales (g)',
@@ -45,6 +46,8 @@ export const VARIANTS = (() => {
 })();
 
 const f2 = (v) => v.toFixed(2);
+/** A measure times a scale, without trailing zeros (the same number when the scale is 1). */
+export const px = (v, k = 1) => Number((v * k).toFixed(2));
 const endDot = (t) => (/[.!?]$/.test(t.trim()) ? t.trim() : `${t.trim()}.`);
 
 /** Everything the back needs, as HTML fragments, from the label data (label-data.js) and the company record. */
@@ -61,6 +64,7 @@ export function backContent(d, company, opts = {}) {
   const resHtml = m ? `${esc(m[1])}<span style="white-space: nowrap">${esc(m[2])}</span> <span style="white-space: nowrap">${esc(m[3])}</span>` : esc(res);
   const fu = company.follow_us ?? {};
   const assets = opts.assets ?? {};
+  const qr = (size) => (fu.qr_url ? qrSvg(fu.qr_url, size, `Código QR a ${fu.qr_label ?? 'las redes de la marca'}`) : '');
   const handles = [
     fu.instagram && { kind: 'instagram', html: `<b>${esc(fu.instagram)}</b>` },
     fu.whatsapp && { kind: 'whatsapp', html: esc(fu.whatsapp) },
@@ -84,7 +88,8 @@ export function backContent(d, company, opts = {}) {
     barcode: d.barcode,
     barcodeScale: opts.barcodeScale ?? 0.8,
     missingBarcode: opts.missingBarcode ?? 'blank',
-    qr: fu.qr_url ? qrSvg(fu.qr_url, BACK.qrSize, `Código QR a ${fu.qr_label ?? 'las redes de la marca'}`) : '',
+    qr: qr(BACK.qrSize),
+    qrAt: qr,
     handles,
     signatureIcon: assets.signatureIcon ?? null,
   };
@@ -92,8 +97,7 @@ export function backContent(d, company, opts = {}) {
 
 function table(c) {
   const n = c.table;
-  // Without a table (an infusion or spice with no other ingredients, RSA art. 115 b ii; 18-12-2026), the column is
-  // empty: the ingredients panel takes the width and the social block finds its place as usual
+  // Without a table (back-no-table.js) and with a long text: the column is empty and the ingredients panel takes the width
   if (!n) return '';
   const cols = n.columns ?? { per100g: '100 g', perServing: 'Porción' };
   const pad = '0.4px';
@@ -116,12 +120,14 @@ function table(c) {
     + `${rows}</tbody></table></div>`;
 }
 
-function barcodeBlock(c) {
+export const hasBarcode = (c) => Boolean(c.barcode && isValidEan13(String(c.barcode)));
+
+export function barcodeBlock(c) {
   const b = BACK.barcodeBase;
   const w = (b.w * c.barcodeScale) / b.scale, h = (b.h * c.barcodeScale) / b.scale;
   // Without a valid code the space stays blank (usuario, 17-11-2026: the printed label never says that something is
   // missing; the app warns on screen). 'placeholder' = the dashed box with «SIN CÓDIGO» (arreglo 8, until v0.7).
-  const ok = c.barcode && isValidEan13(String(c.barcode));
+  const ok = hasBarcode(c);
   if (!ok && c.missingBarcode !== 'placeholder') {
     return { w, h, html: `<div style="position: relative; width: ${f2(w)}px; height: ${f2(h)}px; margin: 0 auto"></div>` };
   }
@@ -131,19 +137,20 @@ function barcodeBlock(c) {
   return { w, h, html: `<div style="position: relative; width: ${f2(w)}px; height: ${f2(h)}px; margin: 0 auto"><div style="position: absolute; left: 0; top: ${f2(h)}px; width: ${f2(h)}px; height: ${f2(w)}px; transform: rotate(-90deg); transform-origin: 0 0">${svg}</div></div>` };
 }
 
-function signature(c) {
-  const s = BACK.signature;
-  const ic = c.signatureIcon ? `<img src="${esc(c.signatureIcon)}" alt="" style="position: absolute; left: ${s.iconLeft}px; top: ${s.iconTop}px; height: ${s.iconHeight}px">` : '';
-  return `<div style="position: relative; width: ${s.w.toFixed(1)}px; height: ${s.h}px; margin-left: 1.2px"><div style="position: absolute; left: 0; top: ${s.top}px; width: ${s.w.toFixed(1)}px; text-align: center; font-family: Montserrat, sans-serif; font-weight: 800; font-size: ${s.fontSize}px; letter-spacing: 1px; line-height: 1; color: #4A2C1D; white-space: nowrap">${c.brand}</div>${ic}</div>`;
+/** Signature of the brand (icon and name) at scale k. */
+export function signature(c, k = 1) {
+  const s = BACK.signature, w = (s.w * k).toFixed(1);
+  const ic = c.signatureIcon ? `<img src="${esc(c.signatureIcon)}" alt="" style="position: absolute; left: ${px(s.iconLeft, k)}px; top: ${px(s.iconTop, k)}px; height: ${px(s.iconHeight, k)}px">` : '';
+  return `<div style="position: relative; width: ${w}px; height: ${px(s.h, k)}px; margin-left: 1.2px"><div style="position: absolute; left: 0; top: ${px(s.top, k)}px; width: ${w}px; text-align: center; font-family: Montserrat, sans-serif; font-weight: 800; font-size: ${px(s.fontSize, k)}px; letter-spacing: ${px(1, k)}px; line-height: 1; color: #4A2C1D; white-space: nowrap">${c.brand}</div>${ic}</div>`;
 }
 
-const handleRow = (h, first) => (h.kind === 'facebook' && !first
-  ? `<div style="display: flex; align-items: flex-start; gap: 3px; margin-top: 2px">${icon(h.icon)}<span style="padding-top: 0.4px">${h.html}</span></div>`
-  : `<div style="display: flex; align-items: center; gap: 3px${first ? '' : '; margin-top: 2px'}">${icon(h.icon)}<span>${h.html}</span></div>`);
+const handleRow = (h, first, k) => (h.kind === 'facebook' && !first
+  ? `<div style="display: flex; align-items: flex-start; gap: ${px(3, k)}px; margin-top: ${px(2, k)}px">${icon(h.icon, px(8, k))}<span style="padding-top: ${px(0.4, k)}px">${h.html}</span></div>`
+  : `<div style="display: flex; align-items: center; gap: ${px(3, k)}px${first ? '' : `; margin-top: ${px(2, k)}px`}">${icon(h.icon, px(8, k))}<span>${h.html}</span></div>`);
 
-/** QR + SÍGUENOS + one handle per line (the inside of the three-line social block). */
-const redesColumn = (c) => `${c.qr}<div style="display: flex; flex-direction: column; gap: 2px; font-size: 6.2px; line-height: 1.15; white-space: nowrap">`
-  + `<div style="${MONT_TITLE}">SÍGUENOS</div><div style="display: flex; flex-direction: column">${c.handles.map((h, i) => handleRow(h, i === 0)).join('')}</div></div>`;
+/** QR + SÍGUENOS + one handle per line (the inside of the three-line social block) at scale k. */
+export const redesColumn = (c, k = 1, qr = c.qr) => `${qr}<div style="display: flex; flex-direction: column; gap: ${px(2, k)}px; font-size: ${px(6.2, k)}px; line-height: 1.15; white-space: nowrap">`
+  + `<div style="${montTitle(k)}">SÍGUENOS</div><div style="display: flex; flex-direction: column">${c.handles.map((h, i) => handleRow(h, i === 0, k)).join('')}</div></div>`;
 
 /** Social block in three lines under the table (QR towards the edge). */
 const redesNarrow = (c) => `<div style="display: flex; flex-direction: row-reverse; align-items: center; gap: 5px; ${TXT}">${redesColumn(c)}</div>`;
@@ -158,14 +165,20 @@ function redesWide(c, gap, slack) {
   const l2 = c.handles.slice(2).map(grp).join(' · ');
   const pr = gap !== 5 ? ` padding-right: ${slack}px;` : '';
   return `<div style="display: flex; flex-direction: row-reverse; align-items: center; gap: ${gap}px;${pr} ${TXT}">${c.qr}<div>`
-    + `<div style="${MONT_TITLE}">SÍGUENOS</div><div style="margin-top: 2px; white-space: nowrap">${l1}${l2 ? `<br>${l2}` : ''}</div></div></div>`;
+    + `<div style="${montTitle()}">SÍGUENOS</div><div style="margin-top: 2px; white-space: nowrap">${l1}${l2 ? `<br>${l2}` : ''}</div></div></div>`;
 }
 
-function fechas() {
-  const col = (w) => '<div style="flex: none; display: flex; flex-direction: column"><div style="font-size: 6.2px; line-height: 1.2">FECHA DE</div>'
-    + `<div style="font-size: 9px; line-height: 1.1">${w}</div><div style="height: 20px; "></div></div>`;
-  return `<div style="display: flex; width: max-content; gap: 5px; font-family: 'Roboto Condensed', Arial, sans-serif; color: #2B1A10; font-weight: 700">${col('ELABORACIÓN')}${col('VENCIMIENTO')}</div>`;
+/** Dates to write or stamp by hand. size(px): size of the letters; colWidth: room for each one; room: its height; gap between them. */
+export function fechas({ size = (v) => `${v}px`, colWidth = null, room = 20, gap = 5 } = {}) {
+  const col = (w) => `<div style="flex: none; display: flex; flex-direction: column${colWidth ? `; min-width: ${colWidth}px` : ''}"><div style="font-size: ${size(6.2)}; line-height: 1.2">FECHA DE</div>`
+    + `<div style="font-size: ${size(9)}; line-height: 1.1">${w}</div><div style="height: ${room}px; "></div></div>`;
+  return `<div style="display: flex; width: max-content; gap: ${gap}px; font-family: 'Roboto Condensed', Arial, sans-serif; color: #2B1A10; font-weight: 700">${col('ELABORACIÓN')}${col('VENCIMIENTO')}</div>`;
 }
+
+/** Lines of the paragraphs of the ingredients panel (a missing one is left out). */
+export const ingredientLines = (c) => [c.ing != null && `<b>INGREDIENTES:</b> ${c.ing}`, c.origin && `<b>${c.origin.title}</b> ${c.origin.text}`].filter(Boolean);
+export const allergenLines = (c) => [c.contains && `<b>CONTIENE:</b> ${c.contains}`, c.mayContain && `<b>PUEDE CONTENER:</b> ${c.mayContain}`].filter(Boolean);
+export const packerLines = (c) => [`<b>${c.packer.title}</b> ${c.packer.text}`, c.res];
 
 const blockAt = (html, gap, shift = BACK.shift) => `<div class="blk" style="margin-top: ${gap}px; padding-left: ${shift.toFixed(4)}px;">${html}</div>`;
 
@@ -189,15 +202,15 @@ export function backVariantHtml(c, v, edge = 'step', inset = 0) {
 
   const paras = [];
   if (v.name === 'top') paras.push(nameTop);
-  const ingLines = [c.ing != null && `<b>INGREDIENTES:</b> ${c.ing}`, c.origin && `<b>${c.origin.title}</b> ${c.origin.text}`].filter(Boolean);
+  const ingLines = ingredientLines(c);
   if (ingLines.length) paras.push(`<div class="p1">${ingLines.join('<br>')}</div>`);
   const firstMark = ingLines.length ? '' : ' class="p1"';
-  const cc = [c.contains && `<b>CONTIENE:</b> ${c.contains}`, c.mayContain && `<b>PUEDE CONTENER:</b> ${c.mayContain}`].filter(Boolean);
+  const cc = allergenLines(c);
   const mark = () => (paras.some((x) => x.includes('class="p1"')) ? '' : firstMark);
   if (cc.length) paras.push(`<div${mark()}>${cc.join('<br>')}</div>`);
   if (c.storage) paras.push(`<div${mark()}>${c.storage}</div>`);
   for (const t of c.extra) paras.push(`<div${mark()}>${t}</div>`);
-  paras.push(`<div${mark()}><b>${c.packer.title}</b> ${c.packer.text}<br>${c.res}</div>`);
+  paras.push(`<div${mark()}>${packerLines(c).join('<br>')}</div>`);
   paras[0] = float + paras[0];
   let blocks = paras.map((p, i) => block(p, i === 0 ? 0 : BACK.gap)).join('');
   if (redesInPanel) {

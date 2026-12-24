@@ -16,7 +16,7 @@ export const estado = {
   company: null,
   products: new Map(),
   catalog: null,
-  marca: null,          // { assets (assets.json), urls: { archivo: blob URL }, textos: { archivo.svg: texto }, huella }
+  marca: null,          // { assets (assets.json), urls: { archivo: blob URL }, textos: { archivo.svg: texto }, huella, descargas: [archivo] }
   impresiones: [],      // registro de impresiones, la más nueva al final
   pedidos: new Map(),   // productos con «Pedir que lo completen»: id → { fecha, nombre, motivo } (pedidos/<id>.json)
   alimentos: [],        // biblioteca de alimentos propia de la empresa (referencias/alimentos.json; opcional)
@@ -119,7 +119,9 @@ async function cargarMarca() {
     const b = (await bd.leer(`f:marca/${n}`))?.contenido;
     if (b instanceof Blob) hashes[n] = await sha256Hex(await b.arrayBuffer());
   }
-  estado.marca = { assets, urls, textos, huella: brandFingerprint(assets, hashes) };
+  // marca/descargas/: los logos que la app ofrece para bajar (pantallas/logo.js); no los usa ninguna etiqueta
+  const descargas = Object.keys(urls).filter((n) => n.startsWith('descargas/'));
+  estado.marca = { assets, urls, textos, huella: brandFingerprint(assets, hashes), descargas };
 }
 
 /** Imágenes de marca para la plantilla: direcciones (vista previa) o data: (para mandarlas al servidor). */

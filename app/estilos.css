@@ -52,7 +52,8 @@ body{background:#F8F3E8}
 .cuerpo{flex:1;display:flex;flex-direction:column;gap:16px;padding:20px var(--lado) 28px}
 .raiz .cuerpo{padding-top:16px}
 .titulo{display:flex;align-items:center;gap:12px}
-.logo-chico{width:calc(64px * var(--ts,1));height:auto;flex:none}
+.logo-chico{display:block;width:calc(64px * var(--ts,1));height:auto;flex:none}
+.logo-btn{flex:none;border-radius:var(--r-chico)}
 .grupo{display:flex;flex-direction:column;gap:8px}
 
 .pie{position:sticky;bottom:0;z-index:3;display:flex;flex-direction:column}
@@ -63,8 +64,25 @@ body{background:#F8F3E8}
 .fijo{padding:10px var(--lado) 14px;background:var(--fondo);border-top:1.5px solid var(--borde)}
 .fijo .btn{flex-direction:column;gap:0}
 .fijo .btn .fila-ico{display:flex;align-items:center;gap:10px}
-.fijo .btn small{font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--sobre-accion-2)}
-.app .fijo .btn[aria-disabled="true"] small{color:var(--texto2)}
+/* Acción principal de una lista larga (24-12-2026): flota a la derecha sobre las pestañas y se contrae al bajar. Las dos
+   formas están siempre, ancladas a la derecha y recortadas por el botón: mientras cambia de ancho nada se mueve ni sale de
+   la pantalla */
+.con-flota .cuerpo{padding-bottom:calc(28px + 76px * var(--ts,1))}   /* al final de la lista no tapa ninguna fila */
+.flota{position:absolute;inset-inline:0;bottom:100%;z-index:1;display:flex;justify-content:flex-end;padding:0 var(--lado) 14px;pointer-events:none}
+.app .fab{--corto:calc(58px * var(--ts,1));position:relative;overflow:hidden;interpolate-size:allow-keywords;justify-content:flex-end;width:max-content;max-width:100%;min-height:calc(58px * var(--ts,1));padding:7px 20px;
+  border-radius:18px;box-shadow:0 6px 18px rgba(46,29,16,.34);pointer-events:auto;transition:width .22s ease-out,height .22s ease-out,opacity .15s,transform .22s,visibility .15s}
+.app .fab.palabra{--corto:calc(max(138px, 120px + 12px * var(--cifras)) * var(--ts,1))}
+.fab>span{display:flex;align-items:center;flex:none;opacity:0;transition:opacity .08s}
+.flota:not(.corto) .fab-largo,.corto .fab-corto{opacity:1;transition:opacity .14s .08s}   /* la que llega aparece cuando la otra ya se fue */
+.fab-largo{gap:12px;max-width:calc(100cqw - 75px);text-align:start}
+.fab small{display:block;font-weight:600;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1));color:var(--sobre-accion-2)}
+.app .fab[aria-disabled="true"] small{color:var(--texto2)}
+.fab-corto{position:absolute;inset-block:0;right:0;width:var(--corto);justify-content:center;gap:8px;white-space:nowrap}
+.fab-corto svg.i{width:calc(28px * var(--ts,1));height:calc(28px * var(--ts,1));stroke-width:2.4}
+.fab-corto b{display:grid;place-items:center;min-width:calc(32px * var(--ts,1));height:calc(32px * var(--ts,1));padding:0 calc(8px * var(--ts,1));border-radius:999px;background:var(--sobre-accion);color:var(--accion);font-variant-numeric:tabular-nums}
+.corto .fab{width:var(--corto);height:calc(58px * var(--ts,1))}
+.corto .fab.nada{opacity:0;visibility:hidden;transform:translateY(12px)}
+@media (prefers-reduced-motion:reduce){.app .fab,.app .flota .fab>span{transition:none}}
 
 .pestanas{display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--sup);border-top:1.5px solid var(--borde)}
 .pestanas .nav{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:2px;padding:6px 4px;text-align:center;font-size:calc(15px * var(--ts,1));line-height:calc(19px * var(--ts,1))}
@@ -81,7 +99,7 @@ body{background:#F8F3E8}
   .lado-in{position:sticky;top:0;display:flex;flex-direction:column;gap:6px;padding:20px 16px}
   .lado .nav{padding:8px 14px;font-size:calc(18px * var(--ts,1));line-height:calc(24px * var(--ts,1))}
   .lado .nav .insignia{margin-left:auto}
-  .pestanas,.logo-chico{display:none}
+  .pestanas,.logo-chico,.titulo .logo-btn{display:none}
 }
 
 /* ---- Componentes ---- */
@@ -113,6 +131,7 @@ body{background:#F8F3E8}
 .app .btn.texto{min-height:48px;color:var(--accion);text-decoration:underline;text-underline-offset:4px}
 .app .btn.chico{width:auto;min-height:48px;padding:6px 14px;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
 .app .btn[aria-disabled="true"]{background:var(--sup);color:var(--texto2);border:1.5px dashed var(--borde)}
+.btn .parte{min-width:0;overflow-wrap:anywhere}
 
 .tarjeta.lista{gap:0;padding:0 16px}
 .fila{display:flex;align-items:center;gap:12px;width:100%;min-height:calc(56px * var(--ts,1));padding:10px 0}
@@ -133,6 +152,9 @@ body{background:#F8F3E8}
 .item:first-child{border-top:0}
 .item.si{margin:0 -16px;padding:10px 16px;background:var(--sup2);outline:2px solid transparent;outline-offset:-2px}
 .item.si+.item{border-top-color:transparent}
+/* El verde de la primera y de la última fila respeta las esquinas redondeadas de la lista */
+.tarjeta.lista>.prod:first-child>.item.si{border-start-start-radius:calc(var(--r-grande) - 1.5px);border-start-end-radius:calc(var(--r-grande) - 1.5px)}
+.tarjeta.lista>.prod:last-child>.item.si:last-child{border-end-start-radius:calc(var(--r-grande) - 1.5px);border-end-end-radius:calc(var(--r-grande) - 1.5px)}
 .item .n{flex:1 1 130px;min-width:0;font-weight:700;overflow-wrap:anywhere}
 .cont{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
 .app .cont button{display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r-chico);border:1.5px solid var(--borde);background:var(--sup);color:var(--accion)}
@@ -181,6 +203,8 @@ body{background:#F8F3E8}
 .app .previa{border:1.5px solid var(--borde)}
 .etq-escala{position:relative;overflow:hidden}
 .etq-escala>.etq-in{position:absolute;left:0;top:0;transform-origin:0 0}
+/* En la hoja, la etiqueta va entera: el recorte caía justo sobre la línea de corte y, redondeado a píxeles, a ciertos anchos la borraba (24-12-2026) */
+.hoja .etq-escala{overflow:visible}
 .app details.tarjeta{padding:0;gap:0}
 .app details summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:calc(56px * var(--ts,1));padding:10px 16px;font-weight:700;list-style:none}
 .app details summary::-webkit-details-marker{display:none}
@@ -279,8 +303,11 @@ body{background:#F8F3E8}
 .rev-item{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px}
 .rev-item p{flex:1 1 200px;min-width:0;font-weight:600}
 .buscar-caja{position:relative;display:flex;align-items:center}
-.buscar-caja svg.i{position:absolute;left:14px;color:var(--texto2);pointer-events:none}
-.app .campo.buscar input{padding-left:calc(16px + 30px * var(--ts,1))}
+.buscar-caja>svg.i{position:absolute;left:14px;color:var(--texto2);pointer-events:none}
+.app .campo.buscar input{padding-left:calc(16px + 30px * var(--ts,1));padding-right:52px}
+.app .campo.buscar input::-webkit-search-cancel-button{display:none}
+.app .borrar-x{position:absolute;right:4px;display:grid;place-items:center;width:48px;height:48px;border-radius:var(--r-chico)}
+.app .borrar-x svg.i{width:calc(26px * var(--ts,1));height:calc(26px * var(--ts,1));stroke-width:2.3}
 .resumen{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-radius:var(--r-medio);font-weight:600}
 .app .resumen{background:var(--aviso-fondo);color:var(--aviso-texto);border:1.5px solid var(--aviso)}
 .resumen svg.i{color:var(--aviso);stroke-width:2.8}
@@ -320,6 +347,12 @@ body{background:#F8F3E8}
 [data-letra="grande"] .chip.mix .var{flex-direction:row;flex-wrap:wrap;column-gap:.3em;font-size:inherit;line-height:inherit}
 [data-letra="grande"] .chip.mix .var>span:last-child{white-space:nowrap}
 [data-letra="grande"] .abajo:has(.chip.mix) .cont{flex-basis:100%;justify-content:flex-end}
+/* Bajar el logo (24-12-2026): una tarjeta por uso */
+.app .logo-uso{flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px}
+.logo-uso .tx{flex:1 1 calc(170px * var(--ts,1));min-width:0;display:flex;flex-direction:column;gap:4px}
+.logo-uso .fila-botones{flex-basis:100%}
+.logo-mini{flex:none;width:calc(92px * var(--ts,1));height:auto;aspect-ratio:1;border-radius:var(--r-chico);border:1.5px solid var(--borde)}
+.logo-mini.redonda{border-radius:50%}
 .pila{display:flex;flex-direction:column;gap:8px}
 .centro.pila{align-items:center;gap:16px;padding-top:24px}
 .completar{display:flex;flex-direction:column;gap:10px}

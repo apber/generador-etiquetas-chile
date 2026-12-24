@@ -9,10 +9,14 @@ import { listaProductos, componentes, porRevisarDe, resumenRevisar, grupoDe } fr
 import { filtrarPorNombre } from '../buscar.js';
 import { textoAviso } from '../avisos.js';
 import { nombreLinea } from './datos.js';
+import { limpio, comoNombre, conEseNombre } from '../nombres.js';
+import { estado } from '../datos/almacen.js';
 
 // La búsqueda, el filtro y la tarjeta «Revisar» abierta de cada sección se conservan al ir a un producto y volver
 // (no se guardan): «Ir a imprimir» vuelve a Imprimir tal como estaba (18-12-2026)
 const memoria = { imprimir: { q: '', filtro: null, abierta: null }, productos: { q: '', filtro: null, abierta: null } };
+/** Deja la búsqueda de una sección con ese texto y sin filtro (para que se vea un producto recién agregado). */
+export const buscarEn = (seccion, q) => Object.assign(memoria[seccion], { q, filtro: null });
 
 /** Texto y acción de cada cosa por revisar (productos-info.js → porRevisarDe). */
 function textoRevisar(it) {
@@ -42,11 +46,31 @@ function BotonRevisar({ nombre, abierta, controla, onClick }) {
     aria-label=${T.lista.revisarAria(nombre)} onClick=${onClick}><${Ico} n="excl" /><span>${T.lista.revisar}</span></button>`;
 }
 
-/** Campo «Buscar producto» (el del sistema). */
+/**
+ * Campo «Buscar producto». La ✕ es propia (24-12-2026): la del navegador es chica y solo se ve mientras se escribe. Borra
+ * sin abrir el teclado si estaba cerrado; si se estaba escribiendo, el teclado sigue abierto para buscar otra cosa.
+ */
 function Buscador({ id, valor, onCambio, campo }) {
   return html`<div class="campo buscar"><label for=${id}>${T.lista.buscar}</label>
     <div class="buscar-caja"><${Ico} n="buscar" /><input ref=${campo} id=${id} type="search" enterkeyhint="search" autocomplete="off"
-      spellcheck="false" placeholder=${T.lista.buscarEj} value=${valor} onInput=${(e) => onCambio(e.target.value)} /></div></div>`;
+      spellcheck="false" placeholder=${T.lista.buscarEj} value=${valor} onInput=${(e) => onCambio(e.target.value)} />
+      ${valor && html`<button type="button" class="borrar-x" aria-label=${T.lista.borrar}
+        onMouseDown=${(e) => e.preventDefault()} onClick=${() => onCambio('')}><${Ico} n="cerrar" /></button>`}</div></div>`;
+}
+
+/**
+ * Sin resultados (24-12-2026): además de borrar la búsqueda, ofrece agregar un producto con ese nombre, si ninguno calza
+ * con lo buscado (tampoco fuera del filtro). El nombre se confirma en la pantalla siguiente.
+ */
+function SinResultados({ seccion, q, filtro, todos, onBorrar, onQuitarFiltro }) {
+  const existe = filtrarPorNombre(todos, q).length > 0 || conEseNombre(q, estado.products);
+  const nuevo = limpio(q).length >= 3 && !existe ? comoNombre(q) : null;
+  return html`<div class="tarjeta" role="status">
+    <p>${filtro ? T.lista.sinResultadosFiltro(q.trim(), T.lista.filtro[filtro]) : T.lista.sinResultados(q.trim(), nuevo)}</p>
+    ${nuevo && html`<${Btn} tipo="secundario" ico="mas" onClick=${() => ir(`/nuevo/nombre/${seccion}/${encodeURIComponent(nuevo)}`)}>
+      <span class="parte">${T.lista.agregar(nuevo)}</span><//>`}
+    ${filtro && html`<${Btn} tipo="secundario" onClick=${onQuitarFiltro}>${T.lista.quitarFiltro}<//>`}
+    <${Btn} tipo="texto" onClick=${onBorrar}>${T.lista.borrar}<//></div>`;
 }
 
 const GRUPOS = ['conf', 'int', 'sin', 'ok'];
@@ -118,9 +142,7 @@ export function ListaProductos({ seccion, fila, filaComponente, conResumen = fal
     ${conFiltros && abrirFiltros && html`<${OpcionesFiltro} n=${n} filtro=${f} onElegir=${(g) => cambiarFiltro(g === f ? null : g)} />`}
     ${conFiltros && html`<p class=${f ? '' : 'solo-lector'} role="status">${f ? T.lista.filtroActivo(T.lista.filtro[f], n[f]) : ''}</p>`}
     ${lista.length ? html`<ul class="tarjeta lista">${lista.map((p, i) => fil(p, i, false))}</ul>`
-    : q && !comps.length ? html`<div class="tarjeta" role="status"><p>${f ? T.lista.sinResultadosFiltro(q.trim(), T.lista.filtro[f]) : T.lista.sinResultados(q.trim())}</p>
-        <${Btn} tipo="secundario" onClick=${borrar}>${T.lista.borrar}<//>
-        ${f && html`<${Btn} tipo="secundario" onClick=${() => cambiarFiltro(null)}>${T.lista.quitarFiltro}<//>`}</div>`
+    : q && !comps.length ? html`<${SinResultados} seccion=${seccion} q=${q} filtro=${f} todos=${[...todos, ...comp]} onBorrar=${borrar} onQuitarFiltro=${() => cambiarFiltro(null)} />`
       : f ? html`<div class="tarjeta" role="status"><p>${T.lista.filtroActivo(T.lista.filtro[f], 0)}</p>
         <${Btn} tipo="secundario" onClick=${() => cambiarFiltro(null)}>${T.lista.verTodos}<//></div>` : null}
     ${comps.length > 0 && html`<section class="grupo" aria-labelledby=${`t-comp-${seccion}`}><h2 id=${`t-comp-${seccion}`}>${T.lista.noSeVenden}</h2>

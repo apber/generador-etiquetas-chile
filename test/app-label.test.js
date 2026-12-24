@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { loadFolder, DEMO_FOLDER } from '../src/node/load-folder.js';
 import {
-  appLabelData, companyForLabel, labelKey, brandFingerprint, filterForLabel, labelFiles, LABEL_TEMPLATE_VERSION,
+  appLabelData, companyForLabel, labelKey, brandFingerprint, filterForLabel, labelFiles, LABEL_TEMPLATE_VERSION, sha256Hex,
 } from '../src/app-label.js';
 
 const store = loadFolder(DEMO_FOLDER);
@@ -47,3 +47,13 @@ test('Síguenos and the highlight follow label_parts; data still to confirm stay
   assert.equal('sodium_mg' in q.nutrition.per_100g, false);
   assert.equal('protein_g' in q.nutrition.per_100g, 'protein_g' in p.nutrition.per_100g);
 });
+
+test('the back without a table has its own version: only those labels are made again (24-12-2026)', async () => {
+  const c = companyForLabel(store.company, store.products.get('mani-tostado'));
+  const con = appLabelData(store, 'mani-tostado');
+  const clave = (d, plantilla) => sha256Hex(JSON.stringify([plantilla, ...(({ alerts, blocking, ...x }) => [x])(d), (({ barcodes, ...x }) => x)(c), ''])).then((h) => h.slice(0, 32));
+  assert.equal(await labelKey(con, c, ''), await clave(con, LABEL_TEMPLATE_VERSION), 'with a table: the key of always');
+  const sin = { ...con, nutrition: null };
+  assert.notEqual(await labelKey(sin, c, ''), await clave(sin, LABEL_TEMPLATE_VERSION));
+});
+

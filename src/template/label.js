@@ -10,6 +10,7 @@
 import { STRIP, BACK, MM } from './geometry.js';
 import { frontParts, outlinePath } from './front.js';
 import { backContent, backVariantHtml, VARIANTS } from './back.js';
+import { noTableVariantHtml } from './back-no-table.js';
 import { layoutLabel } from './layout.js';
 import { esc } from './html.js';
 
@@ -36,7 +37,8 @@ export function labelMarkup(d, company, options = {}) {
   const content = backContent(data, company, opts);
   const straight = opts.backEdge === 'straight';
   const freeEnd = STRIP.freeEnd + (straight ? STRIP.straightInset : 0);
-  const variants = VARIANTS.map((v) => backVariantHtml(content, v, opts.backEdge, STRIP.straightInset)).join('');
+  const variants = (content.table ? '' : noTableVariantHtml(content, opts.backEdge, STRIP.straightInset))
+    + VARIANTS.map((v) => backVariantHtml(content, v, opts.backEdge, STRIP.straightInset)).join('');
   const H0 = Math.ceil(BACK.cut + 0.75);
   const folds = { both: [STRIP.foldLeft, STRIP.foldRight], right: [STRIP.foldRight], none: [] }[opts.foldMarks];
   if (!folds) throw new Error(`foldMarks: "${opts.foldMarks}" (both, right or none)`);
@@ -51,7 +53,7 @@ export function labelMarkup(d, company, options = {}) {
     + `<div class="variants" style="position: absolute; left: 0; top: ${H0 + 40}px">${variants}</div>`
     + '</div>';
   const cfg = {
-    limit: BACK.limit, baseCut: BACK.cut, baseLengthMm: BACK.baseLengthMm, mm: MM, boardWidth: STRIP.boardWidth,
+    limit: BACK.limit, baseCut: BACK.cut, baseLengthMm: BACK.baseLengthMm, minLengthMm: BACK.minLengthMm, mm: MM, boardWidth: STRIP.boardWidth,
     outline: outlinePath(null, front.medallionArc, opts.backEdge, freeEnd), freeEnd,
   };
   return { html, cfg };

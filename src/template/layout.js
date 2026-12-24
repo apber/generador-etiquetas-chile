@@ -140,6 +140,9 @@ export async function layoutLabel(root, cfg) {
       rd.style.left = `${best.x}px`; rd.style.top = `${best.y}px`;
       info.redes = { where: 'tabla', lines, x: Number(best.x.toFixed(1)), y: Number(best.y.toFixed(1)) };
     }
+    // Texts of a label without a table: a letter with which something does not fit in the width is not used
+    const texts = rev.querySelector('.reg[data-key="left"]');
+    if (texts) texts.dataset.over = texts.scrollWidth > texts.clientWidth + 1 ? String(texts.scrollWidth - texts.clientWidth) : '';
     return info;
   }
 
@@ -155,17 +158,28 @@ export async function layoutLabel(root, cfg) {
       bottom -= R0.top;
       regions[r.dataset.key] = { top: Number((b.top - R0.top).toFixed(2)), bottom: Number(bottom.toFixed(2)), left: Number((b.left - R0.left).toFixed(2)), right: Number((b.right - R0.left).toFixed(2)) };
       over = Math.max(over, bottom - cfg.limit);
-      if (r.dataset.key === 'ing' && r.dataset.over) bad = true;
+      if (r.dataset.over) bad = true;
     });
-    const len = bad ? 99 : Math.ceil((cfg.baseLengthMm + over / cfg.mm) * 10 - 1e-6) / 10;
+    const len = bad ? 99 : Math.max(cfg.minLengthMm, Math.ceil((cfg.baseLengthMm + over / cfg.mm) * 10 - 1e-6) / 10);
     return { len, over, regions };
   }
 
   const revs = [...root.querySelectorAll('.variants .rev')];
-  const results = revs.map((rev) => ({ rev, id: rev.dataset.variant, info: arrange(rev) }));
-  results.forEach((r) => Object.assign(r, measure(r.rev)));
+  // A variant with letter sizes (label without a table) is tried from the biggest one until it measures the minimum
+  const setSize = (r) => { if (r.k) r.rev.firstElementChild.style.setProperty('--k', r.k); };
+  const results = revs.flatMap((rev) => {
+    const tried = [];
+    for (const k of rev.dataset.scales?.split(',') ?? [null]) {
+      const r = { rev, k, id: `${rev.dataset.variant}${k ? `@${k}` : ''}` };
+      setSize(r);
+      tried.push(Object.assign(r, { info: arrange(rev) }, measure(rev)));
+      if (r.len <= cfg.minLengthMm) break;
+    }
+    return tried;
+  });
   let best = results[0];
   for (const r of results) if (r.len < best.len) best = r;   // first one on a tie
+  setSize(best);
 
   const lengthMm = best.len;
   const cut = cfg.baseCut + Math.round((lengthMm - cfg.baseLengthMm) * cfg.mm * 1000) / 1000;
@@ -177,6 +191,10 @@ export async function layoutLabel(root, cfg) {
   back.querySelectorAll('.rw, .rn').forEach((e) => { if (e.style.display === 'none') e.remove(); });
   back.style.height = `${(Math.round((cut + 0.75) * 100) / 100)}px`;
   const r2 = (v) => Math.round(v * 100) / 100;
+  // The columns of a label without a table take the whole height; split: where one ends and the other starts (strip px)
+  const columns = [...back.querySelectorAll('.reg[data-fill]')].map((r) => ({ r, b: r.getBoundingClientRect() }));
+  columns.forEach(({ r, b }) => { r.style.height = `${r2(cfg.limit + cut - cfg.baseCut - (b.top - back.getBoundingClientRect().top))}px`; });
+  const split = columns.length ? r2((columns[0].b.right + columns[1].b.left) / 2 - root.getBoundingClientRect().left) : undefined;
   const d = cfg.outline.replaceAll('{C7}', String(r2(cut - 7.25))).replaceAll('{C}', String(r2(cut)));
   root.querySelectorAll('.outline').forEach((p) => p.setAttribute('d', d));
   const H = Math.ceil(cut + 0.75);
@@ -186,7 +204,7 @@ export async function layoutLabel(root, cfg) {
   root.querySelector('.variants')?.remove();
 
   const result = {
-    variant: best.id, lengthMm, cut: r2(cut), freeEnd: cfg.freeEnd, boardHeight: H, check: Number(check.toFixed(2)), ...best.info,
+    variant: best.id, lengthMm, cut: r2(cut), freeEnd: cfg.freeEnd, split, boardHeight: H, check: Number(check.toFixed(2)), ...best.info,
     regions: best.regions,
     candidates: results.map((r) => ({ id: r.id, lengthMm: r.len })),
   };
