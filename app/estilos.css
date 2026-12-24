@@ -13,6 +13,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 html,body{margin:0;height:100%}
+html{-webkit-tap-highlight-color:transparent}   /* sin el destello celeste con que Chrome de Android marca cada toque; lo hereda todo */
 body{background:#F8F3E8}
 
 .app{
@@ -353,7 +354,7 @@ body{background:#F8F3E8}
 .app .logo-uso{flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px}
 .logo-uso .tx{flex:1 1 calc(170px * var(--ts,1));min-width:0;display:flex;flex-direction:column;gap:4px}
 .logo-uso .fila-botones{flex-basis:100%}
-.logo-ver{position:relative;flex:none;border-radius:var(--r-chico);-webkit-tap-highlight-color:transparent}   /* el destello celeste de Chrome al tocar quedaba pintado encima del logo ya abierto en grande */
+.logo-ver{position:relative;flex:none;border-radius:var(--r-chico)}
 .logo-mini{display:block;width:calc(92px * var(--ts,1));height:auto;aspect-ratio:auto 1;border-radius:var(--r-chico);border:1.5px solid var(--borde)}
 .logo-mini.redonda{aspect-ratio:1;object-fit:cover;border-radius:50%}
 .logo-ver .lupa{position:absolute;right:calc(-8px * var(--ts,1));bottom:calc(-8px * var(--ts,1));display:grid;place-items:center;width:calc(28px * var(--ts,1));height:calc(28px * var(--ts,1));border-radius:50%;border:2px solid var(--accion);background:var(--sup);color:var(--accion)}

@@ -737,6 +737,25 @@ test('logo: se baja desde el logo de arriba y desde Ajustes; cada archivo va a s
   await ctx.close();
 });
 
+test('ninguna pantalla lleva el destello celeste con que Chrome de Android marca cada toque', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ponerMarca(pg, [['marca/assets.json'], ['marca/logo.png', 100], ['marca/descargas/redes.png', 1080]]);
+  const ficha = '/productos/mani-tostado';
+  for (const r of ['/imprimir', '/productos', ficha, `${ficha}/datos`, `${ficha}/lleva`, '/colores', '/codigos', '/nuevo', '/ajustes', '/ajustes/impresora', '/logo/ajustes']) {
+    await ir(r);
+    await pg.waitForTimeout(200);
+    const [tocables, conDestello] = await pg.evaluate(() => {
+      const todos = [...document.querySelectorAll('body, body *')];
+      return [todos.filter((e) => e.tagName === 'BUTTON').length,
+        todos.filter((e) => getComputedStyle(e).webkitTapHighlightColor !== 'rgba(0, 0, 0, 0)').map((e) => e.outerHTML.slice(0, 90))];
+    });
+    assert.ok(tocables > 0, r);
+    assert.deepEqual(conDestello, [], r);
+  }
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
 test('logo: al tocar la imagen se ve en grande, entera y con su propia forma', { skip, timeout: 60_000 }, async () => {
   const { ctx, pg, ir, errores } = await abrir();
   await ponerMarca(pg, [['marca/assets.json'], ['marca/logo.png', 100], ['marca/descargas/imprenta.png', 2400, 2100], ['marca/descargas/redes.png', 1080]]);
@@ -745,8 +764,6 @@ test('logo: al tocar la imagen se ve en grande, entera y con su propia forma', {
   for (const [uso, w, h] of [['Para la imprenta', 1600, 1400], ['Para redes sociales', 1080, 1080]]) {   // la grande, achicada
     const abre = pg.getByRole('button', { name: `Ver en grande: ${uso}` }), visor = pg.getByRole('dialog', { name: uso });
     await abre.locator('img').waitFor();
-    // Sin el destello de toque de Chrome en Android: quedaba un cuadrado celeste encima del logo ya abierto
-    assert.equal(await abre.evaluate((e) => getComputedStyle(e).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
     const cierres = [() => visor.getByRole('button', { name: 'Cerrar' }).tap(), () => pg.keyboard.press('Escape'), () => pg.touchscreen.tap(20, 760)];
     for (const cerrar of cierres) {
       await abre.tap();

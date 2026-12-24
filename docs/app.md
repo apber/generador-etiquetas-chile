@@ -85,7 +85,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   Imprimir queda apagado: dice «Toca + en un producto» y, al bajar, «Imprimir 0», en el mismo lugar y del mismo tamaño que
   con etiquetas (0.11.0-beta.11); al tocarlo avisa qué falta. En las demás pantallas la acción sigue fija abajo (`fijo`).
   Un botón apagado, este o cualquier otro, es blanco con el borde continuo (0.11.0-beta.10); el segmentado queda para el −
-  de una fila en 0, que es del mismo tamaño y forma que su +.
+  de una fila en 0, que es del mismo tamaño y forma que su +. Nada lleva el destello celeste con que Chrome de Android marca
+  cada toque (0.11.0-beta.12): el toque se nota por lo que cambia en la pantalla.
 - **Logo para bajar (24-12-2026, 0.11.0-beta.9; `app/js/pantallas/logo.js`):** si la carpeta de datos tiene imágenes en
   `marca/descargas/`, el logo de arriba se puede tocar y Ajustes muestra la fila «Logo». «Para redes sociales» es la imagen
   más grande de menos de 2000 px de lado y «Para la imprenta», la más grande desde 2000 px. En el teléfono, «Compartir» y
