@@ -19,6 +19,7 @@ body{background:#F8F3E8}
   --fondo:#F8F3E8;--sup:#FFFFFF;--sup2:#E7ECD6;--texto:#2E1D10;--texto2:#5A4636;
   --accion:#485A17;--sobre-accion:#FFFFFF;--sobre-accion-2:#E6EDD0;--borde:#7A7458;
   --aviso:#9A4A00;--sobre-aviso:#FFFFFF;--aviso-fondo:#FBE6CC;--aviso-texto:#3A2206;--foco:#485A17;
+  --visor:#2E1D10;--sobre-visor:#F8F3E8;
   --r-grande:14px;--r-medio:12px;--r-chico:10px;--r-boton:12px;--r-ico:10px;
   /* Flecha de los cuadros de elección: la misma de las pastillas (un color de la paleta no se puede usar dentro de un SVG) */
   --flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23485A17' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E");
@@ -30,7 +31,7 @@ body{background:#F8F3E8}
   container-type:inline-size;
 }
 /* Oscuro preparado (cumple AA por cálculo), sin activar */
-.app[data-tema="oscuro"]{--fondo:#1D1611;--sup:#2A211A;--sup2:#313826;--texto:#F4EADB;--texto2:#CDBBA5;--accion:#BCD27A;--sobre-accion:#1A2206;--sobre-accion-2:#33400F;--borde:#A08A70;--aviso:#F2A65A;--sobre-aviso:#2A1808;--aviso-fondo:#3D2A14;--aviso-texto:#F8E4C8;--foco:#BCD27A;--flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BCD27A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E")}
+.app[data-tema="oscuro"]{--fondo:#1D1611;--sup:#2A211A;--sup2:#313826;--texto:#F4EADB;--texto2:#CDBBA5;--accion:#BCD27A;--sobre-accion:#1A2206;--sobre-accion-2:#33400F;--borde:#A08A70;--aviso:#F2A65A;--sobre-aviso:#2A1808;--aviso-fondo:#3D2A14;--aviso-texto:#F8E4C8;--foco:#BCD27A;--visor:#0F0A06;--sobre-visor:#F4EADB;--flecha:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23BCD27A' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9.5l6 6 6-6'/%3E%3C/svg%3E")}
 
 :where(.app) button,:where(.app) summary{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}
 :where(.app) input,:where(.app) textarea{font:inherit;color:inherit}
@@ -70,7 +71,7 @@ body{background:#F8F3E8}
 .con-flota .cuerpo{padding-bottom:calc(28px + 76px * var(--ts,1))}   /* al final de la lista no tapa ninguna fila */
 .flota{position:absolute;inset-inline:0;bottom:100%;z-index:1;display:flex;justify-content:flex-end;padding:0 var(--lado) 14px;pointer-events:none}
 .app .fab{--corto:calc(58px * var(--ts,1));position:relative;overflow:hidden;interpolate-size:allow-keywords;justify-content:flex-end;width:max-content;max-width:100%;min-height:calc(58px * var(--ts,1));padding:7px 20px;
-  border-radius:18px;box-shadow:0 6px 18px rgba(46,29,16,.34);pointer-events:auto;transition:width .22s ease-out,height .22s ease-out,opacity .15s,transform .22s,visibility .15s}
+  border-radius:18px;box-shadow:0 3px 9px rgba(46,29,16,.34);pointer-events:auto;transition:width .22s ease-out,height .22s ease-out,opacity .15s,transform .22s,visibility .15s}
 .app .fab.palabra{--corto:calc(max(138px, 120px + 12px * var(--cifras)) * var(--ts,1))}
 .fab>span{display:flex;align-items:center;flex:none;opacity:0;transition:opacity .08s}
 .flota:not(.corto) .fab-largo,.corto .fab-corto{opacity:1;transition:opacity .14s .08s}   /* la que llega aparece cuando la otra ya se fue */
@@ -130,7 +131,7 @@ body{background:#F8F3E8}
 .app .btn.peligro{border:1.5px solid var(--aviso);color:var(--aviso);background:var(--sup)}
 .app .btn.texto{min-height:48px;color:var(--accion);text-decoration:underline;text-underline-offset:4px}
 .app .btn.chico{width:auto;min-height:48px;padding:6px 14px;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
-.app .btn[aria-disabled="true"]{background:var(--sup);color:var(--texto2);border:1.5px dashed var(--borde)}
+.app .btn[aria-disabled="true"]{background:var(--sup);color:var(--texto2);border:1.5px solid var(--borde)}
 .btn .parte{min-width:0;overflow-wrap:anywhere}
 
 .tarjeta.lista{gap:0;padding:0 16px}
@@ -347,12 +348,26 @@ body{background:#F8F3E8}
 [data-letra="grande"] .chip.mix .var{flex-direction:row;flex-wrap:wrap;column-gap:.3em;font-size:inherit;line-height:inherit}
 [data-letra="grande"] .chip.mix .var>span:last-child{white-space:nowrap}
 [data-letra="grande"] .abajo:has(.chip.mix) .cont{flex-basis:100%;justify-content:flex-end}
-/* Bajar el logo (24-12-2026): una tarjeta por uso */
+/* Bajar el logo (24-12-2026): una tarjeta por uso. La imagen lleva una lupa porque se toca para verla en grande; se ve
+   con su forma de verdad (la de imprenta puede no ser cuadrada) */
 .app .logo-uso{flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px}
 .logo-uso .tx{flex:1 1 calc(170px * var(--ts,1));min-width:0;display:flex;flex-direction:column;gap:4px}
 .logo-uso .fila-botones{flex-basis:100%}
-.logo-mini{flex:none;width:calc(92px * var(--ts,1));height:auto;aspect-ratio:1;border-radius:var(--r-chico);border:1.5px solid var(--borde)}
-.logo-mini.redonda{border-radius:50%}
+.logo-ver{position:relative;flex:none;border-radius:var(--r-chico)}
+.logo-mini{display:block;width:calc(92px * var(--ts,1));height:auto;aspect-ratio:auto 1;border-radius:var(--r-chico);border:1.5px solid var(--borde)}
+.logo-mini.redonda{aspect-ratio:1;object-fit:cover;border-radius:50%}
+.logo-ver .lupa{position:absolute;right:calc(-8px * var(--ts,1));bottom:calc(-8px * var(--ts,1));display:grid;place-items:center;width:calc(28px * var(--ts,1));height:calc(28px * var(--ts,1));border-radius:50%;border:2px solid var(--accion);background:var(--sup);color:var(--accion)}
+.logo-ver .lupa svg.i{width:calc(18px * var(--ts,1));height:calc(18px * var(--ts,1));stroke-width:2.6}
+/* El logo en grande, sobre un fondo oscuro para que se vea dónde termina el archivo */
+.visor{width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0 0 calc(16px + env(safe-area-inset-bottom));border:0;background:var(--visor);color:var(--sobre-visor)}
+.visor[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.visor-cab{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(8px + env(safe-area-inset-top)) 8px 8px 16px}
+.visor-cab button{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:var(--r-chico)}
+.app .visor-cab button{border:1.5px solid var(--sobre-visor)}
+.visor-cab svg.i{width:calc(26px * var(--ts,1));height:calc(26px * var(--ts,1))}
+.visor img{place-self:center;max-width:100%;max-height:100%}
+.app .visor :focus-visible{outline-color:var(--sobre-visor)}
+html:has(.visor[open]){overflow:hidden}
 .pila{display:flex;flex-direction:column;gap:8px}
 .centro.pila{align-items:center;gap:16px;padding-top:24px}
 .completar{display:flex;flex-direction:column;gap:10px}

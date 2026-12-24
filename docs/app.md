@@ -83,10 +83,14 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   «Agregar producto» flotan abajo a la derecha, sobre las pestañas (`flota` en `Pantalla`). Arriba de todo y al final de la
   lista se ven con su texto; al bajar se contraen a «Imprimir» y el número de etiquetas o a «+». Sin nada elegido, el de
   Imprimir dice «Toca + en un producto» y al bajar no se ve. En las demás pantallas la acción sigue fija abajo (`fijo`).
+  Un botón apagado, este o cualquier otro, es blanco con el borde continuo (0.11.0-beta.10); el segmentado queda para el −
+  de una fila en 0, que es del mismo tamaño y forma que su +.
 - **Logo para bajar (24-12-2026, 0.11.0-beta.9; `app/js/pantallas/logo.js`):** si la carpeta de datos tiene imágenes en
   `marca/descargas/`, el logo de arriba se puede tocar y Ajustes muestra la fila «Logo». «Para redes sociales» es la imagen
   más grande de menos de 2000 px de lado y «Para la imprenta», la más grande desde 2000 px. En el teléfono, «Compartir» y
   «Guardar»; en el computador, «Descargar». Para cambiarlas basta con cambiar los archivos. Sin esa carpeta no se ve nada.
+  Cada tarjeta muestra su propio archivo, con su forma, y al tocar la imagen se ve en grande y entero (`Visor`, desde la
+  0.11.0-beta.10): una ventana `<dialog>` del navegador, que se cierra con la ✕, tocando afuera, con Escape o con «atrás».
 - **Hierbas, infusiones y especias conocidas (23-12-2026, `src/reference/plants.js`):** si un producto sin datos se llama
   como una de ellas (nombre común completo o nombre científico), INGREDIENTES lleva el nombre y la especie («flor de
   Jamaica (Hibiscus sabdariffa)»), «Por confirmar», y va sin tabla. «sp.» si en el comercio se vende más de una especie con

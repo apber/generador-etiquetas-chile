@@ -13,7 +13,7 @@ const enLista = (x) => x.join(', ').replace(/, ([^,]*)$/, ' y $1');
 export const T = {
   app: { nombre: 'Etiquetas' },
   comun: {
-    volver: 'Volver', deshacer: 'Deshacer', cancelar: 'Cancelar', guardar: 'Guardar', cargando: 'Cargando…',
+    volver: 'Volver', deshacer: 'Deshacer', cancelar: 'Cancelar', guardar: 'Guardar', cargando: 'Cargando…', cerrar: 'Cerrar',
     sinConexion: 'Sin conexión a internet', reintentar: 'Intentar de nuevo',
   },
   secciones: { imprimir: 'Imprimir etiquetas', productos: 'Productos', ajustes: 'Ajustes', nombreNav: 'Secciones',
@@ -95,7 +95,7 @@ export const T = {
     sinPdf: 'Para el PDF hace falta la etiqueta del servidor: toca «Intentar de nuevo».',
     sinLineas: (p, l) => `${p} sale sin ${l.length === 1 ? 'la línea' : 'las líneas'} ${enLista(l.map((x) => `«${x}»`))}.`,
     sinLineasDe: (p, c, l) => `${p}: ${l.length === 1 ? 'falta' : 'faltan'} ${enLista(l.map((x) => `«${x}»`))} de ${c}.`,
-    completar: 'Completar', cerrar: 'Cerrar',
+    completar: 'Completar',
     leido: (v) => `En la bolsa se leyó: «${v}».`, confirmarLeido: 'Está bien así',
     noDice: 'El proveedor no lo dice',
     // Le falta algo principal que pide la norma (23-12-2026): se puede imprimir igual
@@ -547,6 +547,7 @@ export const T = {
     fila: 'Logo', filaD: 'Para redes sociales y para la imprenta',
     redes: 'Para redes sociales', redesD: 'Foto de perfil y publicaciones de Instagram, Facebook y WhatsApp.',
     imprenta: 'Para la imprenta', imprentaD: 'Carteles, pendones, tarjetas o bolsas. Mándalo por correo: WhatsApp le baja la calidad.',
+    ver: (uso) => `Ver en grande: ${uso}`,
     compartir: 'Compartir', guardar: 'Guardar', descargar: 'Descargar',
     guardado: 'El logo quedó en Descargas.',
     sinArchivos: 'Todavía no hay archivos del logo para bajar.',

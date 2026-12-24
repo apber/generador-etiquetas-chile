@@ -644,8 +644,9 @@ test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se
   const texto = (l) => boton.locator(l).evaluate((e) => (getComputedStyle(e).opacity === '1' ? e.innerText.replace(/\s+/g, ' ').trim() : null));
   const FIN = 1e6;
 
-  // Sin nada elegido: arriba dice qué hacer; al bajar no se ve
+  // Sin nada elegido: arriba dice qué hacer, apagado y con el borde continuo; al bajar no se ve
   assert.equal(await texto('.fab-largo'), 'Revisar e imprimir Toca + en un producto');
+  assert.deepEqual(await boton.evaluate((e) => [e.getAttribute('aria-disabled'), getComputedStyle(e).borderStyle]), ['true', 'solid']);
   await a(300);
   assert.equal(await boton.isVisible(), false);
   // Con etiquetas elegidas
@@ -680,12 +681,15 @@ test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se
   await ctx.close();
 });
 
+/** Pone en la app archivos de marca: [ruta, ancho, alto] (una imagen vacía de ese tamaño; sin medidas, el assets.json). */
+const ponerMarca = (pg, archivos) => pg.evaluate(async (l) => {
+  const png = (w, h) => new Promise((ok) => { const c = document.createElement('canvas'); c.width = w; c.height = h; c.toBlob(ok); });
+  await window.__etiquetas.importar(await Promise.all(l.map(async ([ruta, w, h = w]) => ({ ruta, contenido: w ? await png(w, h) : { logo: 'logo.png', seals: {}, icons: {} } }))));
+}, archivos);
+
 test('logo: se baja desde el logo de arriba y desde Ajustes; cada archivo va a su uso por su tamaño', { skip, timeout: 60_000 }, async () => {
   const { ctx, pg, ir, errores } = await abrir();
-  const poner = (archivos) => pg.evaluate(async (l) => {
-    const png = (px) => new Promise((ok) => { const c = document.createElement('canvas'); c.width = px; c.height = px; c.toBlob(ok); });
-    await window.__etiquetas.importar(await Promise.all(l.map(async ([ruta, px]) => ({ ruta, contenido: px ? await png(px) : { logo: 'logo.png', seals: {}, icons: {} } }))));
-  }, archivos);
+  const poner = (archivos) => ponerMarca(pg, archivos);
   const arriba = pg.getByRole('button', { name: 'Logo de Frutos Demo: compartir o guardar' });
   // Sin archivos para bajar: el logo es solo una imagen y Ajustes no lleva la fila
   await poner([['marca/assets.json'], ['marca/logo.png', 100]]);
@@ -714,6 +718,36 @@ test('logo: se baja desde el logo de arriba y desde Ajustes; cada archivo va a s
   await pg.getByText('El logo quedó en Descargas.').waitFor();
   await pg.waitForTimeout(400);
   assert.deepEqual(bajados, ['a_grande.png']);
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('logo: al tocar la imagen se ve en grande, entera y con su propia forma', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  await ponerMarca(pg, [['marca/assets.json'], ['marca/logo.png', 100], ['marca/descargas/imprenta.png', 2400, 2100], ['marca/descargas/redes.png', 1080]]);
+  await ir('/logo/ajustes');
+  const forma = (i) => i.evaluate((e) => [e.naturalWidth, e.naturalHeight, e.clientWidth / e.clientHeight]);
+  for (const [uso, w, h] of [['Para la imprenta', 1600, 1400], ['Para redes sociales', 1080, 1080]]) {   // la grande, achicada
+    const abre = pg.getByRole('button', { name: `Ver en grande: ${uso}` }), visor = pg.getByRole('dialog', { name: uso });
+    await abre.locator('img').waitFor();
+    const cierres = [() => visor.getByRole('button', { name: 'Cerrar' }).tap(), () => pg.keyboard.press('Escape'), () => pg.touchscreen.tap(20, 760)];
+    for (const cerrar of cierres) {
+      await abre.tap();
+      const grande = visor.getByRole('img', { name: 'Logo de Frutos Demo' });
+      await grande.waitFor();
+      for (const i of [abre.locator('img'), grande]) {
+        const [nw, nh, razon] = await forma(i);
+        assert.deepEqual([nw, nh], [w, h], uso);
+        assert.ok(Math.abs(razon - w / h) < 0.02, `${uso}: ${razon}`);
+      }
+      const b = await caja(grande), v = await caja(visor);
+      assert.ok(Math.abs(b.width - 360) < 1 && v.width === 360 && v.height === 780, `${b.width} en ${v.width} × ${v.height}`);
+      await cerrar();
+      await visor.waitFor({ state: 'detached' });
+      // La página sigue ahí y el foco vuelve a la imagen que se tocó
+      assert.deepEqual([await pg.evaluate(() => location.hash), await abre.evaluate((e) => e === document.activeElement)], ['#/logo/ajustes', true]);
+    }
+  }
   assert.deepEqual(errores, []);
   await ctx.close();
 });

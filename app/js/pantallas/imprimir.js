@@ -274,7 +274,7 @@ function FaltaCompletar({ it, abierta, onAbrir }) {
     const { campo, valor } = lineas[0];
     const nombres = lineas.map((x) => nombreLinea(x.campo));
     return html`<div key=${k} class=${ab ? 'completar' : ''}>
-      <${Nota} accion=${ab ? T.revisar.cerrar : T.revisar.completar} onAccion=${() => onAbrir(ab ? null : k)}>
+      <${Nota} accion=${ab ? T.comun.cerrar : T.revisar.completar} onAccion=${() => onAbrir(ab ? null : k)}>
         ${id === it.id ? T.revisar.sinLineas(nombre(id), nombres) : T.revisar.sinLineasDe(nombre(it.id), nombre(id), nombres)}<//>
       ${ab && html`<div class="tarjeta" key=${campo} role="group" aria-label=${`${nombreLinea(campo)}, ${p.product_name}`}>
         <h2>${`${nombreLinea(campo)}: ${p.product_name}`}</h2>
