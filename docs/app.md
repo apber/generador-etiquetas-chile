@@ -82,7 +82,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
 - **Botón principal de las listas (24-12-2026, 0.11.0-beta.9; `BotonFlotante` en `app/js/marco.js`):** «Revisar e imprimir» y
   «Agregar producto» flotan abajo a la derecha, sobre las pestañas (`flota` en `Pantalla`). Arriba de todo y al final de la
   lista se ven con su texto; al bajar se contraen a «Imprimir» y el número de etiquetas o a «+». Sin nada elegido, el de
-  Imprimir dice «Toca + en un producto» y al bajar no se ve. En las demás pantallas la acción sigue fija abajo (`fijo`).
+  Imprimir queda apagado: dice «Toca + en un producto» y, al bajar, «Imprimir 0», en el mismo lugar y del mismo tamaño que
+  con etiquetas (0.11.0-beta.11); al tocarlo avisa qué falta. En las demás pantallas la acción sigue fija abajo (`fijo`).
   Un botón apagado, este o cualquier otro, es blanco con el borde continuo (0.11.0-beta.10); el segmentado queda para el −
   de una fila en 0, que es del mismo tamaño y forma que su +.
 - **Logo para bajar (24-12-2026, 0.11.0-beta.9; `app/js/pantallas/logo.js`):** si la carpeta de datos tiene imágenes en

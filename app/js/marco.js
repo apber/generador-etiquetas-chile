@@ -35,8 +35,8 @@ const enElMedio = () => window.scrollY > 8 && window.scrollY < document.document
 /**
  * Acción principal de una lista larga (24-12-2026): flota abajo a la derecha, al alcance del pulgar. Arriba de todo y al
  * final de la lista se ve con su texto; al bajar se contrae, para tapar menos. Contraída muestra `corta` y el número n
- * o, sin ellos, solo el ícono; con n = 0 (nada elegido) al bajar no se ve. Para el lector de pantalla se llama siempre
- * igual: el texto completo.
+ * o, sin ellos, solo el ícono. Apagada (nada elegido: «Imprimir 0») queda en el mismo lugar y del mismo tamaño, y al
+ * tocarla avisa qué falta (`alApagado`). Para el lector de pantalla se llama siempre igual: el texto completo.
  */
 function BotonFlotante({ ico, texto, detalle, corta, n, onClick, apagado, alApagado }) {
   const [corto, setCorto] = useState(enElMedio());
@@ -49,7 +49,7 @@ function BotonFlotante({ ico, texto, detalle, corta, n, onClick, apagado, alApag
     alto.observe(document.getElementById('contenido'));
     return () => { window.removeEventListener('scroll', ver); window.removeEventListener('resize', ver); alto.disconnect(); };
   }, []);
-  return html`<div class=${`flota${corto ? ' corto' : ''}`}><button type="button" class=${`btn primario fab${corta ? ' palabra' : ''}${n === 0 ? ' nada' : ''}`}
+  return html`<div class=${`flota${corto ? ' corto' : ''}`}><button type="button" class=${`btn primario fab${corta ? ' palabra' : ''}`}
     style=${corta ? `--cifras:${String(n).length}` : ''} aria-label=${[texto, detalle].filter(Boolean).join(': ')} aria-disabled=${apagado ? 'true' : undefined} onClick=${apagado ? alApagado : onClick}>
     <span class="fab-largo" aria-hidden="true"><${Ico} n=${ico} /><span>${texto}${detalle && html`<small>${detalle}</small>`}</span></span>
     <span class="fab-corto" aria-hidden="true">${corta ? html`${corta}<b>${n}</b>` : html`<${Ico} n=${ico} />`}</span></button></div>`;

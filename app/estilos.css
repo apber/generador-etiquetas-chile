@@ -71,7 +71,7 @@ body{background:#F8F3E8}
 .con-flota .cuerpo{padding-bottom:calc(28px + 76px * var(--ts,1))}   /* al final de la lista no tapa ninguna fila */
 .flota{position:absolute;inset-inline:0;bottom:100%;z-index:1;display:flex;justify-content:flex-end;padding:0 var(--lado) 14px;pointer-events:none}
 .app .fab{--corto:calc(58px * var(--ts,1));position:relative;overflow:hidden;interpolate-size:allow-keywords;justify-content:flex-end;width:max-content;max-width:100%;min-height:calc(58px * var(--ts,1));padding:7px 20px;
-  border-radius:18px;box-shadow:0 3px 9px rgba(46,29,16,.34);pointer-events:auto;transition:width .22s ease-out,height .22s ease-out,opacity .15s,transform .22s,visibility .15s}
+  border-radius:18px;box-shadow:0 3px 9px rgba(46,29,16,.34);pointer-events:auto;transition:width .22s ease-out,height .22s ease-out}
 .app .fab.palabra{--corto:calc(max(138px, 120px + 12px * var(--cifras)) * var(--ts,1))}
 .fab>span{display:flex;align-items:center;flex:none;opacity:0;transition:opacity .08s}
 .flota:not(.corto) .fab-largo,.corto .fab-corto{opacity:1;transition:opacity .14s .08s}   /* la que llega aparece cuando la otra ya se fue */
@@ -81,8 +81,8 @@ body{background:#F8F3E8}
 .fab-corto{position:absolute;inset-block:0;right:0;width:var(--corto);justify-content:center;gap:8px;white-space:nowrap}
 .fab-corto svg.i{width:calc(28px * var(--ts,1));height:calc(28px * var(--ts,1));stroke-width:2.4}
 .fab-corto b{display:grid;place-items:center;min-width:calc(32px * var(--ts,1));height:calc(32px * var(--ts,1));padding:0 calc(8px * var(--ts,1));border-radius:999px;background:var(--sobre-accion);color:var(--accion);font-variant-numeric:tabular-nums}
+.app .fab[aria-disabled="true"] .fab-corto b{background:transparent;color:inherit;border:1.5px solid var(--borde)}   /* «Imprimir 0»: el número, en un círculo con contorno */
 .corto .fab{width:var(--corto);height:calc(58px * var(--ts,1))}
-.corto .fab.nada{opacity:0;visibility:hidden;transform:translateY(12px)}
 @media (prefers-reduced-motion:reduce){.app .fab,.app .flota .fab>span{transition:none}}
 
 .pestanas{display:flex;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:var(--sup);border-top:1.5px solid var(--borde)}
@@ -353,7 +353,7 @@ body{background:#F8F3E8}
 .app .logo-uso{flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px}
 .logo-uso .tx{flex:1 1 calc(170px * var(--ts,1));min-width:0;display:flex;flex-direction:column;gap:4px}
 .logo-uso .fila-botones{flex-basis:100%}
-.logo-ver{position:relative;flex:none;border-radius:var(--r-chico)}
+.logo-ver{position:relative;flex:none;border-radius:var(--r-chico);-webkit-tap-highlight-color:transparent}   /* el destello celeste de Chrome al tocar quedaba pintado encima del logo ya abierto en grande */
 .logo-mini{display:block;width:calc(92px * var(--ts,1));height:auto;aspect-ratio:auto 1;border-radius:var(--r-chico);border:1.5px solid var(--borde)}
 .logo-mini.redonda{aspect-ratio:1;object-fit:cover;border-radius:50%}
 .logo-ver .lupa{position:absolute;right:calc(-8px * var(--ts,1));bottom:calc(-8px * var(--ts,1));display:grid;place-items:center;width:calc(28px * var(--ts,1));height:calc(28px * var(--ts,1));border-radius:50%;border:2px solid var(--accion);background:var(--sup);color:var(--accion)}

@@ -631,7 +631,7 @@ test('buscar un producto que no existe: se agrega con el nombre ya escrito y se 
   await ctx.close();
 });
 
-test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se contrae y sin nada elegido no se ve', { skip, timeout: 60_000 }, async () => {
+test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se contrae y sin nada elegido queda apagado', { skip, timeout: 60_000 }, async () => {
   const { ctx, pg, ir, errores } = await abrir();
   const boton = pg.locator('.fab');
   const a = async (y) => { await pg.evaluate((v) => window.scrollTo(0, v), y); await pg.waitForTimeout(400); };
@@ -644,14 +644,29 @@ test('botón flotante: a la derecha, con su texto arriba y al final; al bajar se
   const texto = (l) => boton.locator(l).evaluate((e) => (getComputedStyle(e).opacity === '1' ? e.innerText.replace(/\s+/g, ' ').trim() : null));
   const FIN = 1e6;
 
-  // Sin nada elegido: arriba dice qué hacer, apagado y con el borde continuo; al bajar no se ve
+  const elegir = (n) => pg.evaluate((v) => window.__etiquetas.guardarSeleccion(v ? { 'mani-tostado': { n: v, peso: 100, variante: {} } } : {}), n);
+  const pinta = () => boton.evaluate((e) => [e.getAttribute('aria-disabled'), getComputedStyle(e).borderStyle, getComputedStyle(e).backgroundColor]);
+  const APAGADO = ['true', 'solid', 'rgb(255, 255, 255)'];
+
+  // Sin nada elegido: arriba dice qué hacer, apagado y con el borde continuo; al bajar, «Imprimir 0»
   assert.equal(await texto('.fab-largo'), 'Revisar e imprimir Toca + en un producto');
-  assert.deepEqual(await boton.evaluate((e) => [e.getAttribute('aria-disabled'), getComputedStyle(e).borderStyle]), ['true', 'solid']);
+  assert.deepEqual(await pinta(), APAGADO);
   await a(300);
-  assert.equal(await boton.isVisible(), false);
-  // Con etiquetas elegidas
-  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mani-tostado': { n: 12, peso: 100, variante: {} } }));
-  await boton.waitFor();
+  const cero = await ver();
+  assert.deepEqual([await texto('.fab-largo'), await texto('.fab-corto'), await pinta()], [null, 'Imprimir 0', APAGADO]);
+  // Al elegir la primera, el mismo botón en el mismo lugar: solo cambian el color y el número
+  await elegir(1);
+  await pg.locator('.fab:not([aria-disabled])').waitFor();
+  assert.deepEqual([await ver(), await texto('.fab-corto'), await pinta()], [cero, 'Imprimir 1', [null, 'solid', 'rgb(72, 90, 23)']]);
+  // Apagado se puede tocar: avisa qué falta y no sale de la lista
+  await elegir(0);
+  await pg.locator('.fab[aria-disabled="true"]').waitFor();
+  await boton.tap({ force: true });   // Playwright no toca un botón apagado por su cuenta
+  await pg.getByText('Elige al menos una etiqueta: toca + en un producto.').waitFor();
+  assert.equal(await pg.evaluate(() => location.hash), '#/imprimir');
+  // Con varias
+  await elegir(12);
+  await pg.locator('.fab:not([aria-disabled])').waitFor();
   const corto = await ver();
   assert.deepEqual([await texto('.fab-largo'), await texto('.fab-corto')], [null, 'Imprimir 12']);
   assert.ok(corto.width < 160 && corto.height >= 56, `${corto.width} × ${corto.height}`);
@@ -730,6 +745,8 @@ test('logo: al tocar la imagen se ve en grande, entera y con su propia forma', {
   for (const [uso, w, h] of [['Para la imprenta', 1600, 1400], ['Para redes sociales', 1080, 1080]]) {   // la grande, achicada
     const abre = pg.getByRole('button', { name: `Ver en grande: ${uso}` }), visor = pg.getByRole('dialog', { name: uso });
     await abre.locator('img').waitFor();
+    // Sin el destello de toque de Chrome en Android: quedaba un cuadrado celeste encima del logo ya abierto
+    assert.equal(await abre.evaluate((e) => getComputedStyle(e).webkitTapHighlightColor), 'rgba(0, 0, 0, 0)');
     const cierres = [() => visor.getByRole('button', { name: 'Cerrar' }).tap(), () => pg.keyboard.press('Escape'), () => pg.touchscreen.tap(20, 760)];
     for (const cerrar of cierres) {
       await abre.tap();
