@@ -254,7 +254,7 @@ export function EditorCampo({ id, campo, alGuardar }) {
       <span id="m-ayuda" class="ayuda">Por ejemplo: ¼ taza, 2 cucharadas, 5 unidades.</span></div>`}
     ${(campo === 'contains' || campo === 'may_contain') && html`<p class="chico">Marca los que dice la bolsa del proveedor.</p>
       <div class="tarjeta lista">${estado.catalog.allergens.filter((a) => a.group !== 'gluten_cereals' || campo === 'may_contain').map((a) => html`<label class="opcion" key=${a.id}>
-        <input type="checkbox" style="width:28px;height:28px;margin:0 10px" checked=${v.has(a.id)} onChange=${(e) => { const s = new Set(v); if (e.target.checked) s.add(a.id); else s.delete(a.id); setV(s); }} />
+        <input type="checkbox" checked=${v.has(a.id)} onChange=${(e) => { const s = new Set(v); if (e.target.checked) s.add(a.id); else s.delete(a.id); setV(s); }} />
         <span class="tx"><span class="n">${a.name.es}</span></span></label>`)}</div>`}
     ${['ingredients', 'storage', 'country_of_origin', 'usage_instructions'].includes(campo) && html`<div class="campo"><label for="t">${nombreCampo}</label>
       <textarea id="t" rows=${campo === 'country_of_origin' ? 1 : campo === 'usage_instructions' ? 3 : 5} placeholder=${EJEMPLO[campo] ?? undefined}

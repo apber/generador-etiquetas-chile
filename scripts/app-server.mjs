@@ -13,6 +13,7 @@ import { appLabelFontsCss } from '../src/node/app-fonts.js';
 import { buscarReferencia } from '../worker/referencia.js';
 import { prepararEtiqueta, devolverEtiqueta } from '../worker/etiqueta.js';
 import { anotarPedido, listarPedidos, resolverPedido, KvEnMemoria } from '../worker/pedidos.js';
+import { atenderEnvio } from '../worker/envios.js';
 
 const RAIZ = join(fileURLToPath(import.meta.url), '..', '..');
 const PORT = Number(process.env.PORT ?? 8787);
@@ -21,7 +22,7 @@ const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
   '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json', '.pdf': 'application/pdf' };
 
 let navegador = null;
-const pedidos = new KvEnMemoria();   // los pedidos «Pedir que lo completen», mientras corre el servidor local
+const kv = new KvEnMemoria();   // los pedidos «Pedir que lo completen» y los envíos, mientras corre el servidor local
 const fontsCss = appLabelFontsCss();
 async function pagina() {
   navegador ??= await chromium.launch();
@@ -52,7 +53,13 @@ async function api(req, res, ruta) {
   if (ruta.startsWith('/api/pedidos/') && req.method === 'POST') {
     const b = JSON.parse((await leerCuerpo(req)).toString() || '{}');
     const f = { '/api/pedidos/anotar': anotarPedido, '/api/pedidos/lista': listarPedidos, '/api/pedidos/resolver': resolverPedido }[ruta];
-    if (f) return json(res, 200, await f(pedidos, b));
+    if (f) return json(res, 200, await f(kv, b));
+  }
+  if (ruta.startsWith('/api/envios/') && req.method === 'POST') {
+    const r = await atenderEnvio(kv, ruta.slice('/api/envios/'.length),
+      { consulta: new URL(req.url, 'http://x').searchParams, cuerpo: await leerCuerpo(req), abierta: 'Cuenta local' });
+    if (r?.contenido) { res.writeHead(200, { 'Content-Type': r.tipo }); return res.end(r.contenido); }
+    if (r) return json(res, 200, r);
   }
   if (ruta.startsWith('/api/gemini/') && req.method === 'POST') {
     const clave = process.env.GEMINI_API_KEY;

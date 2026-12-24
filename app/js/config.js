@@ -10,5 +10,7 @@ function elegir() {
 }
 
 export const ENTORNO = elegir();
+/** La copia de quien ayuda con los datos (dev; también la local): muestra los pedidos de la empresa y le envía productos. */
+export const esDev = () => ['dev', 'local'].includes(ENTORNO.id);
 /** La app usa OneDrive solo si el entorno tiene la app de Microsoft registrada. */
 export const conOneDrive = () => Boolean(ENTORNO.microsoft?.clientId);

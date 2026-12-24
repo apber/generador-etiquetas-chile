@@ -454,6 +454,37 @@ export const T = {
     noResponde: 'Pedidos de la empresa: el servidor no respondió.',
   },
 
+  // ---- Envíos de la app dev a la de la empresa (24-12-2026) ----
+  envios: {
+    // En la app de la empresa, al llegar
+    llegaron: (productos, logos) => [productos.length > 0 && (productos.length === 1 ? `Llegaron los datos de ${productos[0]}.` : `Llegaron los datos de ${productos.length} productos.`),
+      logos > 0 && (logos === 1 ? 'Hay un logo nuevo en Ajustes.' : `Hay ${logos} logos nuevos en Ajustes.`)].filter(Boolean).join(' '),
+    // En la app dev
+    get titulo() { return `Enviar a ${M.marca}`; }, filaD: 'Productos y logos, sin copiar archivos',
+    get d() { return `Lo que elijas llega solo cuando abran la app de ${M.marca}. Allá se conservan sus pesos, códigos de barras, colores del aro y lo elegido en «Qué lleva la etiqueta».`; },
+    preguntando: 'Viendo qué hay allá…',
+    abierta: (quien, cuando) => `Esto es lo que había allá el ${cuando}${quien ? ` (${quien})` : ''}.`,
+    get sinSaber() { return `Todavía no se sabe qué hay allá: la app de ${M.marca} lo avisa sola cuando la abren, desde la versión 0.12. Puedes enviar igual: solo se completan los que allá estén sin datos y se llamen igual.`; },
+    grupo: { sinDatos: 'Allá están sin datos', sinSaber: 'Productos', distintos: 'Allá son distintos', nuevos: 'Allá no están', logos: 'Logos' },
+    parte: { name: 'nombre', texts: 'descripción o destacado', composition: 'ingredientes, alérgenos u origen', nutrition: 'tabla nutricional', recipe: 'receta',
+      other: 'fuente o estado de los datos' },
+    cambia: (partes) => `Cambia: ${partes.join(' · ')}.`, otroNombre: (n) => `Allá se llama «${n}».`, sinDatosAqui: 'Aquí no tiene datos.',
+    editado: 'Aquí le escribiste o leíste datos: revisa que no sea una prueba.',
+    editadoAlla: 'Allá le escribieron o leyeron datos: si lo envías, se reemplazan.',
+    conMezcla: 'Va porque lo lleva una mezcla elegida.',
+    marcar: 'Marcar todos', desmarcar: 'Desmarcar todos',
+    enviar: (n) => (n ? `Enviar ${n}` : 'Elige qué enviar'), enviando: (i, n) => `Enviando ${i} de ${n}…`,
+    enviados: (n) => (n === 1 ? 'Quedó en camino.' : `${n} quedaron en camino.`),
+    noSePudo: (n) => `No se pudo enviar todo${n ? `: ${n === 1 ? '1 quedó' : `${n} quedaron`} en camino` : ''}. Revisa la conexión e inténtalo de nuevo.`,
+    enCamino: (n) => `En camino (${n})`, get enCaminoD() { return `Se guardan solos la próxima vez que abran la app de ${M.marca}.`; },
+    cancelar: 'Cancelar', cancelarAria: (n) => `Cancelar el envío de ${n}`, cancelarTodos: 'Cancelar todos',
+    cancelado: 'Envío cancelado.', noSeCancelo: 'No se pudo cancelar. Revisa la conexión e inténtalo de nuevo.',
+    iguales: (n) => (n === 1 ? '1 producto está igual en las dos copias.' : `${n} productos están iguales en las dos copias.`),
+    nada: 'No hay nada por enviar.',
+    noResponde: 'El servidor no respondió. Revisa la conexión.',
+    sinEspacio: 'El servidor todavía no tiene dónde dejar los envíos (falta el espacio PEDIDOS en Cloudflare).',
+  },
+
   // ---- Datos de internet (16-12-2026) ----
   internet: {
     titulo: 'Datos de internet',

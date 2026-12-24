@@ -4,10 +4,8 @@
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { T, M } from '../textos.js';
 import { Btn, Ico, avisar, fecha, hora } from './ui.js';
-import { ENTORNO } from './config.js';
+import { esDev } from './config.js';
 import { api } from './api.js';
-
-export const conPedidos = () => ['dev', 'local'].includes(ENTORNO.id);
 
 let carga = null;   // una consulta por cada vez que se abre la app
 const consultar = () => (carga ??= api.pedido('lista').catch(() => ({ disponible: false, pedidos: [], error: true })));
@@ -15,7 +13,7 @@ const consultar = () => (carga ??= api.pedido('lista').catch(() => ({ disponible
 export function PedidosDev() {
   const [r, setR] = useState(null);
   useEffect(() => { let vivo = true; consultar().then((x) => vivo && setR(x)); return () => { vivo = false; }; }, []);
-  if (!conPedidos() || !r || (r.disponible && !r.pedidos.length)) return null;
+  if (!esDev() || !r || (r.disponible && !r.pedidos.length)) return null;
   const P = T.pedidos;
   if (!r.disponible) return html`<p class="chico">${r.error ? P.noResponde : P.sinEspacio}</p>`;
   const resolver = async (p) => {

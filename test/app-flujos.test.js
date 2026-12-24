@@ -50,15 +50,21 @@ before(async () => {
 });
 after(async () => { await nav?.close(); servidor?.kill(); });
 
-async function abrir({ dpr = 2.625 } = {}) {
+/** entorno: 'produccion' o 'dev' (si no, la app local); cambiar(productos): ajusta los datos de ejemplo de esa copia. */
+async function abrir({ dpr = 2.625, entorno = null, cambiar = (x) => x } = {}) {
   const ctx = await nav.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: dpr, isMobile: true, hasTouch: true, serviceWorkers: 'block',
     userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-A155M) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36' });
+  if (entorno) {
+    await ctx.route('**/app/entorno.js', (r) => r.fulfill({ contentType: 'text/javascript',
+      body: `export default ${JSON.stringify({ id: entorno, nombre: 'Etiquetas', version: '0.12.0', api: '', microsoft: null })};` }));
+  }
   const pg = await ctx.newPage();
   const errores = [];
   pg.on('pageerror', (e) => errores.push(String(e)));
   await pg.goto(URL_APP);
   await pg.waitForFunction(() => window.__etiquetas);
-  const { company, products } = demo();
+  const { company, products: deEjemplo } = demo();
+  const products = cambiar(deEjemplo);
   await pg.evaluate(async ({ company, products }) => {
     await window.__etiquetas.importar([{ ruta: 'company.json', contenido: company }, ...products.map((p) => ({ ruta: `products/${p.id}.json`, contenido: p }))]);
   }, { company, products });
@@ -851,4 +857,186 @@ test('un texto que la norma no permite: es lo primero en la lista, en el product
   await pg.getByRole('heading', { name: 'Cambiar nombre' }).waitFor();
   assert.deepEqual(errores, []);
   await ctx.close();
+});
+
+test('enviar a la empresa: la app dev manda y la de producción lo guarda sola, sin perder lo que allá decidieron', { skip, timeout: 120_000 }, async () => {
+  const conDatos = (p, id, product_name, x = {}) => ({ ...structuredClone(p), id, product_name, description: [product_name.toUpperCase()], ...x });
+  const mani = (l) => l.find((p) => p.id === 'mani-tostado');
+  const pasas = (l) => l.find((p) => p.id === 'pasas-con-aceite');
+  // En dev, la chía ya tiene sus datos y hay un producto nuevo; en la app de la empresa, la chía está sin datos (con su peso,
+  // su código y su color), el maní tiene otro nombre y el té, que en dev está sin datos, tiene los suyos
+  const dev = await abrir({ entorno: 'dev', cambiar: (l) => [...l.filter((p) => p.id !== 'chia'),
+    conDatos(mani(l), 'chia', 'Chía', { ring_color: '#D9822B', highlight: [], last_print: { net_weight_g: 100, variant: {} } }),
+    conDatos(pasas(l), 'uvas', 'Uvas nuevas', { ring_color: mani(l).ring_color }),
+    conDatos(mani(l), 'quinoa', 'Quinoa', { reading: { id: 'prueba', date: '2026-12-24' } })] });
+  const propio = { ring_color: '#3B6EA5', presentations: [{ net_weight_g: 250, container: 'kraft_pouch', barcode: '2000000000060', barcode_source: 'own' }] };
+  const deLaEmpresa = (l) => [...l, { ...l.find((p) => p.id === 'chia'), id: 'quinoa', product_name: 'Quinoa' }].map((p) => (p.id === 'chia' ? { ...p, ...propio } : p.id === 'mani-tostado' ? { ...p, product_name: 'Maní de la casa' }
+    : p.id === 'fantasia' ? conDatos(mani(l), 'fantasia', 'Té de fantasía') : p));
+  const poner = (x, ruta, contenido) => x.pg.evaluate(([ruta, contenido]) => window.__etiquetas.importar([{ ruta, contenido }]), [ruta, contenido]);
+  const fila = (nombre) => dev.pg.locator('.opcion', { hasText: nombre });
+  const casilla = (nombre) => fila(nombre).getByRole('checkbox');
+  const grupo = (titulo) => dev.pg.locator('section.grupo', { hasText: titulo });
+  const boton = (n) => dev.pg.getByRole('button', { name: n });
+  let empresa;
+  /** Abre de nuevo la app de la empresa (así recoge) y espera que publique lo que tiene. */
+  const abrirEmpresa = async () => {
+    const publicado = empresa.pg.waitForResponse('**/api/envios/resumen');
+    await empresa.pg.reload();
+    await publicado;
+  };
+  const enviarEn = async (n) => {
+    await boton(new RegExp(`^Enviar ${n}$`)).click();
+    await dev.pg.getByText(n === 1 ? 'Quedó en camino.' : `${n} quedaron en camino.`).waitFor();
+  };
+  const verEnviar = async () => { await dev.ir('/productos'); await boton(/^Enviar a Frutos Demo/).click(); await dev.pg.getByRole('heading', { name: 'Enviar a Frutos Demo' }).waitFor(); };
+
+  // 1. La app de la empresa todavía no dice qué tiene (con la v0.11 no lo hace): se puede enviar igual, y allá solo se completa
+  //    lo que está sin datos
+  await verEnviar();
+  await dev.pg.getByText('Todavía no se sabe qué hay allá').waitFor();
+  await fila('Té de fantasía').getByText('Aquí no tiene datos.').waitFor();
+  // Lo que se cambió en dev puede ser una prueba: no viene marcado y lo dice
+  await fila('Quinoa').getByText('Aquí le escribiste o leíste datos: revisa que no sea una prueba.').waitFor();
+  const cuantos = await dev.pg.getByRole('checkbox', { checked: true }).count();
+  assert.ok(cuantos > 5 && await casilla('Maní tostado').isChecked() && !(await casilla('Quinoa').isChecked()));
+  await enviarEn(cuantos);
+  await dev.pg.getByText(`En camino (${cuantos})`).waitFor();
+  assert.equal(await dev.pg.getByRole('checkbox').count(), 1);
+
+  empresa = await abrir({ entorno: 'produccion', cambiar: deLaEmpresa });
+  await empresa.pg.getByText('Llegaron los datos de Chía.').waitFor();
+  const chia = await ficha(empresa.pg, 'chia');
+  assert.deepEqual([chia.status, chia.ring_color, chia.presentations, chia.last_print, chia.nutrition.per_100g.energy_kcal.value > 0],
+    ['active', propio.ring_color, propio.presentations, undefined, true]);
+  assert.equal((await ficha(empresa.pg, 'mani-tostado')).product_name, 'Maní de la casa');
+  assert.equal((await ficha(empresa.pg, 'fantasia')).status, 'active');
+  assert.equal(await ficha(empresa.pg, 'uvas'), undefined);
+  await empresa.ir('/productos');
+  assert.equal(await empresa.pg.getByRole('button', { name: /^Enviar a/ }).count(), 0);   // en producción no está
+  await empresa.ir('/enviar');
+  await empresa.pg.getByRole('heading', { name: 'Imprimir etiquetas' }).waitFor();
+  await empresa.ir('/imprimir');
+
+  // 2. Ahora se sabe qué hay allá. Con un logo, dos cambios y una mezcla que usa el producto nuevo
+  await ponerMarca(dev.pg, [['marca/assets.json'], ['marca/logo.png', 100], ['marca/descargas/redes.png', 1080]]);
+  await ponerMarca(empresa.pg, [['marca/assets.json'], ['marca/logo.png', 100]]);
+  await poner(empresa, 'pedidos/mani-sin-origen.json', { id: 'mani-sin-origen', nombre: 'Maní sin origen', fecha: '2026-12-20T12:00:00.000Z', motivo: 'origen' });
+  await abrirEmpresa();
+  const sinOrigen = await ficha(dev.pg, 'mani-sin-origen');
+  await poner(dev, 'products/mani-sin-origen.json', { ...sinOrigen, composition: { ...sinOrigen.composition, country_of_origin: 'Chile' } });
+  const mezcla = await ficha(dev.pg, 'mezcla-demo');
+  await poner(dev, 'products/mezcla-demo.json', { ...mezcla, recipe: { components: [{ product: 'mani-tostado', g_per_100g: 60 }, { product: 'uvas', g_per_100g: 40 }] } });
+  await verEnviar();
+  await dev.pg.getByText(/^Esto es lo que había allá el .*\(Cuenta local\)\.$/).waitFor();
+  assert.equal(await dev.pg.getByText(/^En camino \(/).count(), 0);
+  // Lo que aquí está sin datos no se ofrece si allá los tiene (el té)
+  assert.deepEqual([await fila('Chía').count(), await fila('Té de fantasía').count(), await casilla('redes.png').isChecked(), await casilla('Maní tostado').isChecked()], [0, 0, true, false]);
+  const distintos = grupo('Allá son distintos (3)');
+  await distintos.getByText('Allá se llama «Maní de la casa».').waitFor();
+  await distintos.getByText('Cambia: ingredientes, alérgenos u origen.').waitFor();
+  await grupo('Allá no están (1)').getByText('Uvas nuevas').waitFor();
+  // La mezcla lleva consigo el ingrediente que allá no está
+  await casilla('Mezcla demo').check();
+  assert.deepEqual([await casilla('Uvas nuevas').isChecked(), await casilla('Uvas nuevas').isDisabled()], [true, true]);
+  await casilla('Maní sin origen').check();
+  await casilla('Maní tostado').check();
+  await enviarEn(5);
+
+  // 3. Mientras tanto, en la app de la empresa cambian el maní: eso no se pierde
+  const deLaCasa = await ficha(empresa.pg, 'mani-tostado');
+  await poner(empresa, 'products/mani-tostado.json', { ...deLaCasa, composition: { ...deLaCasa.composition, country_of_origin: 'Perú' } });
+  await abrirEmpresa();
+  await empresa.pg.getByText('Llegaron los datos de 3 productos. Hay un logo nuevo en Ajustes.').waitFor();
+  assert.deepEqual((await ficha(empresa.pg, 'mani-tostado')).composition.country_of_origin, 'Perú');
+  assert.equal((await ficha(empresa.pg, 'mani-sin-origen')).composition.country_of_origin, 'Chile');
+  assert.equal(await empresa.pg.evaluate(() => window.__etiquetas.estado.pedidos.size), 0);   // el pedido quedó resuelto
+  assert.equal((await ficha(empresa.pg, 'mezcla-demo')).recipe.components[1].product, 'uvas');
+  const uvas = await ficha(empresa.pg, 'uvas');
+  // El producto nuevo no repite allá el código ni el color de otro
+  assert.equal(uvas.presentations[0].barcode, null);
+  assert.ok(uvas.ring_color && uvas.ring_color !== deLaCasa.ring_color);
+  assert.deepEqual(await empresa.pg.evaluate(() => window.__etiquetas.estado.marca.descargas), ['descargas/redes.png']);
+
+  // 4. El maní sigue pendiente aquí. Cancelar lo devuelve a la lista; enviado con lo que hay allá ahora, sí se reemplaza
+  await verEnviar();
+  await grupo('Allá son distintos (1)').waitFor();
+  await casilla('Maní tostado').check();
+  await casilla('Quinoa').check();
+  await enviarEn(2);
+  await dev.pg.getByText('En camino (2)').click();
+  await boton('Cancelar el envío de Maní tostado').click();
+  await dev.pg.getByText('Envío cancelado.').waitFor();
+  await enviarEn(1);
+  await abrirEmpresa();
+  await empresa.pg.getByText('Llegaron los datos de 2 productos.').waitFor();
+  assert.equal((await ficha(empresa.pg, 'mani-tostado')).product_name, 'Maní tostado');
+  await verEnviar();
+  await dev.pg.getByText('No hay nada por enviar.').waitFor();
+  assert.deepEqual([...dev.errores, ...empresa.errores], []);
+  await dev.ctx.close();
+  await empresa.ctx.close();
+});
+
+test('envíos con problemas: sin respuesta, un envío que falla, sin espacio en el servidor y archivos malos', { skip, timeout: 120_000 }, async () => {
+  const dev = await abrir({ entorno: 'dev' });
+  const { pg } = dev;
+  const boton = (n) => pg.getByRole('button', { name: n });
+  const marcados = () => pg.getByRole('checkbox', { checked: true }).count();
+  await pg.route('**/api/envios/estado', (r) => r.fulfill({ contentType: 'application/json', body: '{"disponible":false,"envios":[],"resumen":null}' }));
+  await dev.ir('/enviar');
+  await pg.getByText('El servidor todavía no tiene dónde dejar los envíos').waitFor();
+  await pg.unroute('**/api/envios/estado');
+  await pg.route('**/api/envios/estado', (r) => r.abort());
+  await dev.ir('/productos');
+  await dev.ir('/enviar');
+  await pg.getByText('El servidor no respondió. Revisa la conexión.').waitFor();
+  await pg.unroute('**/api/envios/estado');
+  await pg.route('**/api/envios/estado', async (r) => {   // como si la app de la empresa todavía no dijera qué tiene
+    const x = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...x, resumen: null } });
+  });
+  await boton('Intentar de nuevo').click();
+  await pg.getByText('Todavía no se sabe qué hay allá').waitFor();
+
+  // Falla después del segundo: lo enviado queda en camino y el resto, marcado para intentarlo de nuevo
+  const total = await marcados();
+  let van = 0;
+  await pg.route('**/api/envios/enviar?**', (r) => (++van > 2 ? r.fulfill({ status: 500, body: '{}' }) : r.continue()));
+  await boton(`Enviar ${total}`).click();
+  await pg.getByText('No se pudo enviar todo: 2 quedaron en camino. Revisa la conexión e inténtalo de nuevo.').waitFor();
+  assert.equal(await marcados(), total - 2);
+  await pg.unroute('**/api/envios/enviar?**');
+  await boton(`Enviar ${total - 2}`).dblclick();   // dos toques seguidos: se manda una vez
+  await pg.getByText(`${total - 2} quedaron en camino.`).waitFor();
+  await pg.getByText(`En camino (${total})`).waitFor();
+
+  // Un archivo dañado y otro que dice ser otro producto: no se guardan ni dejan trabada la fila
+  await pg.evaluate(async () => {
+    for (const [ruta, nombre, cuerpo] of [['products/chia.json', 'Chía', '{'], ['products/fantasia.json', 'Té de fantasía', '{"id":"otro","product_name":"Otro"}']]) {
+      await fetch(`/api/envios/enviar?${new URLSearchParams({ ruta, nombre })}`, { method: 'POST', body: cuerpo });
+    }
+  });
+  const empresa = await abrir({ entorno: 'produccion' });
+  const enCamino = () => pg.evaluate(async () => (await (await fetch('/api/envios/estado', { method: 'POST' })).json()).envios.length);
+  for (const fin = Date.now() + 10_000; await enCamino() && Date.now() < fin;) await pg.waitForTimeout(100);
+  assert.equal(await enCamino(), 0);
+  assert.deepEqual([(await ficha(empresa.pg, 'chia')).status, (await ficha(empresa.pg, 'fantasia')).status], ['pending', 'pending']);
+  assert.equal(await empresa.pg.getByText('Llegaron').count(), 0);
+
+  // Solo se pregunta en las listas (no mientras se revisa o se escribe) y, si el servidor falla, la app sigue igual
+  let preguntas = 0;
+  await empresa.pg.route('**/api/envios/**', (r) => { preguntas++; return r.fulfill({ status: 500, body: '{}' }); });
+  await empresa.ir('/productos/chia/datos');
+  await empresa.pg.reload();
+  await empresa.pg.getByRole('heading', { name: 'Datos del producto' }).waitFor();
+  await empresa.pg.waitForTimeout(500);
+  assert.equal(preguntas, 0);
+  await empresa.ir('/productos');
+  await empresa.pg.getByRole('heading', { name: 'Productos' }).waitFor();
+  for (const fin = Date.now() + 10_000; !preguntas && Date.now() < fin;) await pg.waitForTimeout(100);
+  assert.equal(preguntas, 1);
+  assert.equal(await empresa.pg.locator('.barra').count(), 0);
+  assert.deepEqual([...dev.errores, ...empresa.errores], []);
+  await dev.ctx.close();
+  await empresa.ctx.close();
 });

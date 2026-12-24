@@ -172,9 +172,12 @@ body{background:#F8F3E8}
   background:radial-gradient(circle,var(--sup) 0 11.5px,var(--borde) 12px 14px,transparent 14.5px)}
 .opcion input[type="radio"]:checked{background:radial-gradient(circle,var(--accion) 0 7px,var(--sup) 7.5px 10.5px,var(--accion) 11px 14px,transparent 14.5px)}
 .opcion input:focus-visible{outline:3px solid var(--foco);outline-offset:3px}
-.opcion .tx{flex:1;min-width:0}
+.opcion input[type="checkbox"]{flex:none;width:28px;height:28px;margin:0 10px}
+.opcion .tx{flex:1;min-width:0;overflow-wrap:anywhere}
 .opcion .n{display:block;font-weight:700}
 .opcion .d{display:block;color:var(--texto2);font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
+.opcion .d.ojo{display:flex;gap:6px;color:var(--aviso-texto);font-weight:600}
+.opcion .d.ojo svg.i{width:calc(20px * var(--ts,1));height:calc(20px * var(--ts,1));color:var(--aviso);stroke-width:2.6}
 
 .inter{flex:none;display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:calc(16px * var(--ts,1));line-height:calc(22px * var(--ts,1))}
 .inter i{position:relative;width:52px;height:32px;border-radius:999px;border:1.5px solid var(--borde);background:var(--sup)}
@@ -285,9 +288,11 @@ body{background:#F8F3E8}
 .hueco-hoja{animation:latir 1.6s ease-in-out infinite}
 @keyframes latir{50%{background:var(--sup)}}
 @media (prefers-reduced-motion:reduce){.hueco,.hueco-hoja{animation:none}}
+/* También el título de cada grupo en «Enviar», con «Marcar todos» */
 .elegidas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px}
 .elegidas .chico{margin:0}
 .app .elegidas .btn{width:auto;flex:none}
+.app .grupo>.elegidas .btn{padding-inline:0}
 /* Listas de Imprimir y Productos (14-12-2026): buscador, línea de resumen, ⚠ «Revisar» por fila y su tarjeta */
 .tarjeta.lista>.prod{border-top:1.5px solid var(--sup2)}
 .tarjeta.lista>.prod:first-child{border-top:0}
@@ -405,9 +410,8 @@ html:has(.visor[open]){overflow:hidden}
 .aviso-cerrar .tx .btn{width:auto;padding:0}
 .app .cerrar{display:grid;place-items:center;width:48px;height:48px;margin:-12px -12px -12px 0;border-radius:var(--r-chico);flex:none;color:var(--texto)}
 .app dd.numero{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-/* Pedidos de la empresa (solo dev, 18-12-2026) */
+/* Pedidos de la empresa y, en «Enviar», lo que está en camino (solo dev, 18 y 24-12-2026) */
 .pedidos-dev summary .fila-ico{display:flex;align-items:center;gap:10px}
 .pedido{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 0;border-top:1.5px solid var(--sup2)}
 .pedido:first-child{border-top:0}
-.pedido .tx{flex:1 1 180px;min-width:0;display:flex;flex-direction:column}
-.pedido .chico{overflow-wrap:anywhere}
+.pedido .tx{flex:1 1 180px;min-width:0;display:flex;flex-direction:column;overflow-wrap:anywhere}

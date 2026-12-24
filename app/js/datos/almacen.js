@@ -76,6 +76,8 @@ export async function borrarArchivo(ruta) {
 const sincronizable = async () => Boolean(await bd.leer('sesion'));
 
 export async function leerArchivo(ruta) { return (await bd.leer(`f:${ruta}`))?.contenido; }
+/** Las fichas como están en sus archivos (estado.products tiene las de trabajo: workingRecord). */
+export const fichasGuardadas = async () => (await bd.todos('f:products/')).map(([, v]) => v.contenido).filter((p) => p?.id);
 
 /** Lee todo desde la copia local. */
 export async function cargar() {

@@ -26,15 +26,21 @@ export async function anotarPedido(kv, b) {
   return { guardado: true, disponible: true };
 }
 
-export async function listarPedidos(kv) {
-  if (!kv) return { disponible: false, pedidos: [] };
-  const pedidos = [];
+/** Todas las claves que empiezan con prefix: [{ name, metadata }]. */
+export async function clavesDe(kv, prefix) {
+  const claves = [];
   let cursor;
   do {
-    const r = await kv.list({ prefix: 'p:', cursor });
-    for (const k of r.keys) if (k.metadata?.id) pedidos.push({ ...k.metadata, clave: k.name });
+    const r = await kv.list({ prefix, cursor });
+    claves.push(...r.keys);
     cursor = r.list_complete ? undefined : r.cursor;
   } while (cursor);
+  return claves;
+}
+
+export async function listarPedidos(kv) {
+  if (!kv) return { disponible: false, pedidos: [] };
+  const pedidos = (await clavesDe(kv, 'p:')).filter((k) => k.metadata?.id).map((k) => ({ ...k.metadata, clave: k.name }));
   pedidos.sort((a, b) => b.fecha.localeCompare(a.fecha));
   return { disponible: true, pedidos };
 }
@@ -46,10 +52,11 @@ export async function resolverPedido(kv, b = {}) {
   return { disponible: true };
 }
 
-/** Un KV en memoria con lo que usa este archivo (servidor local y pruebas). */
+/** Un KV en memoria con lo que usan este archivo y envios.js (servidor local y pruebas). */
 export class KvEnMemoria {
   constructor() { this.m = new Map(); }
   async put(k, v, { metadata } = {}) { this.m.set(k, { v, metadata }); }
+  async get(k, tipo) { const v = this.m.get(k)?.v ?? null; return tipo === 'json' && v !== null ? JSON.parse(v) : v; }
   async delete(k) { this.m.delete(k); }
   async list({ prefix = '' } = {}) {
     return { keys: [...this.m].filter(([k]) => k.startsWith(prefix)).map(([name, x]) => ({ name, metadata: x.metadata })), list_complete: true };

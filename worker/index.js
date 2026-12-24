@@ -1,9 +1,10 @@
-// Servidor de la app (Cloudflare Worker). Hace cuatro cosas, solo para las cuentas de Microsoft permitidas:
+// Servidor de la app (Cloudflare Worker). Hace esto, solo para las cuentas de Microsoft permitidas:
 //   /api/sesion/canjear y /api/sesion/renovar  inicio de sesión de Microsoft (cliente público con PKCE: la sesión dura meses)
 //   /api/gemini/models/<modelo>:generateContent  lectura de fotos con la clave de Gemini guardada como secreto
 //   /api/referencia                             datos de internet de un alimento (USDA, comparado con Open Food Facts)
 //   /api/etiqueta                               PDF de una etiqueta (Browser Rendering: el mismo código y letras que en Node)
 //   /api/pedidos/anotar · /lista · /resolver    pedidos «Pedir que lo completen» en Cloudflare KV (la app dev los muestra)
+//   /api/envios/enviar · /estado · /bajar · /quitar · /resumen    productos y logos de la app dev a la de la empresa (KV)
 // Configuración (variables y secretos del Worker, nunca en el repositorio):
 //   MS_CLIENT_ID     identificador de la app registrada en Microsoft
 //   CUENTAS          correos o identificadores de las cuentas permitidas, separados por coma
@@ -19,6 +20,7 @@ import { DEFAULT_MODEL, FALLBACK_MODEL } from '../src/reading/gemini.js';
 import { prepararEtiqueta, devolverEtiqueta, porQueSinNavegador, PedidoMalo } from './etiqueta.js';
 import { buscarReferencia } from './referencia.js';
 import { anotarPedido, listarPedidos, resolverPedido, PedidoMalo as PedidoMaloKv } from './pedidos.js';
+import { atenderEnvio } from './envios.js';
 import montserrat from '../app/fonts/montserrat.woff2';
 import robotoCondensed from '../app/fonts/roboto-condensed.woff2';
 import robotoCondensedItalic from '../app/fonts/roboto-condensed-italic.woff2';
@@ -148,20 +150,26 @@ export default {
     try {
       if (ruta === '/api/sesion/canjear') return await sesion(req, env, h, 'canjear');
       if (ruta === '/api/sesion/renovar') return await sesion(req, env, h, 'renovar');
-      if (!(await exigirCuenta(req, env))) return json({ error: 'Sin permiso' }, 401, h);
+      const cuenta = await exigirCuenta(req, env);
+      if (!cuenta) return json({ error: 'Sin permiso' }, 401, h);
       if (ruta.startsWith('/api/gemini/')) return await gemini(req, env, h, ruta.slice('/api/gemini/'.length));
       if (ruta === '/api/referencia') return json(await buscarReferencia(await req.json().catch(() => ({})), { clave: env.USDA_API_KEY, fetchImpl: (...a) => fetch(...a) }), 200, h);
       if (ruta === '/api/etiqueta') return await etiqueta(req, env, h);
       if (ruta.startsWith('/api/pedidos/')) {
         const b = await req.json().catch(() => ({}));
-        try {
-          if (ruta === '/api/pedidos/anotar') return json(await anotarPedido(env.PEDIDOS, b), 200, h);
-          if (ruta === '/api/pedidos/lista') return json(await listarPedidos(env.PEDIDOS), 200, h);
-          if (ruta === '/api/pedidos/resolver') return json(await resolverPedido(env.PEDIDOS, b), 200, h);
-        } catch (e) { if (e instanceof PedidoMaloKv) return json({ error: e.message }, 400, h); throw e; }
+        if (ruta === '/api/pedidos/anotar') return json(await anotarPedido(env.PEDIDOS, b), 200, h);
+        if (ruta === '/api/pedidos/lista') return json(await listarPedidos(env.PEDIDOS), 200, h);
+        if (ruta === '/api/pedidos/resolver') return json(await resolverPedido(env.PEDIDOS, b), 200, h);
+      }
+      if (ruta.startsWith('/api/envios/')) {
+        const r = await atenderEnvio(env.PEDIDOS, ruta.slice('/api/envios/'.length),
+          { consulta: new URL(req.url).searchParams, cuerpo: await req.arrayBuffer(), abierta: cuenta.nombre });
+        if (r?.contenido) return new Response(r.contenido, { headers: { 'Content-Type': r.tipo, ...h } });
+        if (r) return json(r, 200, h);
       }
       return json({ error: 'No existe' }, 404, h);
     } catch (e) {
+      if (e instanceof PedidoMaloKv) return json({ error: e.message }, 400, h);
       console.error(`Error en ${ruta}:`, e?.stack ?? String(e));   // queda en los registros de Cloudflare (Observability)
       return json({ error: 'Error del servidor', detalle: String(e.message ?? e) }, 500, h);
     }

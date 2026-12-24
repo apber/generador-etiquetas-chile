@@ -2,7 +2,7 @@
 import { html, render, useEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { T } from '../textos.js';
 import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion, guardarAjustes } from './datos/almacen.js';
-import { ENTORNO, conOneDrive } from './config.js';
+import { ENTORNO, conOneDrive, esDev } from './config.js';
 import { entrar, terminarEntrada, sesionGuardada } from './datos/sesion.js';
 import { iniciarSincronizacion, sincronizar, sincronizarLuego } from './datos/onedrive.js';
 import { Btn, ir, navegacion } from './ui.js';
@@ -17,7 +17,9 @@ import * as Impr from './pantallas/impresora.js';
 import * as Int from './pantallas/internet.js';
 import * as Rec from './pantallas/receta.js';
 import { Logo } from './pantallas/logo.js';
+import { Enviar } from './pantallas/enviar.js';
 import { anotarRuta, desplazamientoDe } from './vuelta.js';
+import { iniciarRecogida } from './envios.js';
 import { vistaPrevia } from './etiquetas.js';
 
 const ruta = () => (location.hash.replace(/^#/, '') || '/imprimir').split('?')[0];
@@ -65,6 +67,7 @@ function pantalla(r) {
     return html`<${Aj.Codigo} num=${y} />`;
   }
   if (a === 'logo') return html`<${Logo} desde=${b} />`;
+  if (a === 'enviar' && esDev()) return html`<${Enviar} />`;
   if (a === 'ajustes') {
     if (!b) return html`<${Aj.Ajustes} />`;
     if (b === 'impresora') return c ? html`<${Impr.EditarImpresora} key=${c} campo=${c} />` : html`<${Impr.Impresora} />`;
@@ -166,7 +169,7 @@ function App() {
   }, [r]);
   useEffect(() => {
     (async () => {
-      if (!conOneDrive()) return;
+      if (!conOneDrive()) { iniciarRecogida(); return; }   // en las pruebas
       try {
         const nueva = await terminarEntrada();
         if (nueva || (await sesionGuardada())) {
@@ -174,6 +177,7 @@ function App() {
           await sincronizar();
           setInicio({ error: null, trayendo: estado.company ? null : false });
           iniciarSincronizacion();
+          iniciarRecogida();
         }
       } catch (e) {
         const msg = e.code === 'cuenta_no_permitida' ? T.inicio.cuentaNoPermitida : e.code === 'cancelado' ? T.inicio.cancelado : T.inicio.errorEntrar;
