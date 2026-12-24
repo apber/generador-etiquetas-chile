@@ -4,7 +4,7 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, fecha } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, leerArchivo } from '../datos/almacen.js';
-import { avisos, noDice, avisoDeCampo } from '../productos-info.js';
+import { avisos, noDice, avisoDeCampo, esDeTexto } from '../productos-info.js';
 import { textoAviso } from '../avisos.js';
 import { codigoBase } from '../buscar.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
@@ -76,6 +76,29 @@ export async function confirmarCampo(id, campo, texto) {
   avisar(T.datos.confirmado(texto), () => guardarProducto({ ...estado.products.get(id), field_states: antes }));
 }
 
+/** Quita un texto del destacado (los demás siguen). */
+async function quitarDestacado(id, texto) {
+  const { highlight, ...sin } = estado.products.get(id);
+  const queda = highlight.filter((x) => x !== texto);
+  await guardarProducto(queda.length ? { ...sin, highlight: queda } : sin);
+  avisar(T.avisos.textoQuitado(texto), () => guardarProducto({ ...estado.products.get(id), highlight }));
+}
+/**
+ * Un texto que la norma no permite y cómo se arregla (24-12-2026): { texto, accion, hacer }. El destacado se quita ahí
+ * mismo; la preparación y el nombre se cambian en su pantalla. producto: su nombre, para el aviso de Revisar.
+ */
+export function arregloTexto(id, a, producto) {
+  const { texto } = textoAviso(a, producto);
+  const donde = a.fields[0];
+  if (donde === 'highlight') return { texto, accion: T.avisos.quitarTexto, hacer: () => quitarDestacado(id, a.params.text) };
+  if (donde === 'usage_instructions') return { texto, accion: T.lista.cambiar, hacer: () => ir(`/productos/${id}/editar/${donde}`) };
+  return { texto, accion: T.ficha.cambiarNombre, hacer: () => ir(`/productos/${id}/nombre`) };
+}
+export function AvisoTexto({ id, aviso, producto }) {
+  const t = arregloTexto(id, aviso, producto);
+  return html`<${Nota} accion=${t.accion} onAccion=${t.hacer}>${t.texto}<//>`;
+}
+
 /** Campo editable de un aviso (para «Arreglar»). */
 const EDITABLE = new Set(['serving', 'ingredients', 'contains', 'may_contain', 'country_of_origin', 'storage', 'usage_instructions',
   'nutrition_exempt', ...NUTRIENTS.map((n) => n.key)]);
@@ -104,12 +127,13 @@ export function Datos({ id }) {
   const falta = (a) => codigoBase(a.code).startsWith('missing_') && EDITABLE.has(campoDeAviso(a));
   const faltan = !simple ? [] : sinDatos ? lista.filter((d) => d.v === T.datos.nada && EDITABLE.has(d.k)).map((d) => d.k) : [...new Set(todos.filter(falta).map(campoDeAviso))];
   const juntos = faltan.length > MAX_AVISOS_SUELTOS;
-  const av = todos.filter((a) => a.code !== 'pending' && !(juntos && falta(a)));
+  const av = todos.filter((a) => a.code !== 'pending' && !esDeTexto(a) && !(juntos && falta(a)));
   const conf = lista.filter((d) => !d.fijo && st[d.k] !== 'doubtful' && st[d.k] !== 'unconfirmed' && !(juntos && faltan.includes(d.k)));
   const confirmar = (k, n) => confirmarCampo(id, k, n);
   const Dato = ({ d }) => html`<div class=${`dato${d.largo ? ' largo' : ''}`}><span>${d.n}</span><span class="v">${d.v}</span></div>`;
   return html`<${Pantalla} sec="productos" titulo=${T.datos.titulo}
     cab=${html`<${Cab} volver=${`/productos/${id}`} etiquetaVolver="Volver al producto" donde=${p.product_name} />`} fijo=${vieneDeImprimir() && html`<${IrAImprimir} />`}>
+    ${todos.filter(esDeTexto).map((a) => html`<${AvisoTexto} key=${a.code} id=${id} aviso=${a} />`)}
     ${juntos && html`<div class="nota"><${Ico} n="alerta" /><span class="tx">${T.datos.faltanVarios(faltan.length)}</span>
         <div class="fila-botones" style="flex-basis:100%"><${Btn} tipo="secundario" chico ico="camara" onClick=${() => ir(`/productos/${id}/fotos/nuevas`)}>${T.ficha.sacarFotos}<//>
           ${faltan.includes('energy_kcal') && html`<${Btn} tipo="secundario" chico onClick=${() => ir(`/productos/${id}/internet`)}>${T.lista.rellenar}<//>`}</div></div>

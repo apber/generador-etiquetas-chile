@@ -329,7 +329,10 @@ test('infusión sin tabla: la vista previa sin tabla, «Tabla nutricional» en Q
   await pg.getByRole('button', { name: 'Escribir el dato' }).first().click();
   await pg.locator('textarea#t').fill('Beber 3 tazas al día');
   await pg.getByRole('button', { name: 'Guardar' }).click();
-  await pg.getByText(/habla de salud o de dosis \(«tazas al día»\)/).first().waitFor();
+  // Desde la v0.12, el aviso dice qué texto es y se cambia ahí mismo (24-12-2026)
+  const dosis = pg.locator('.nota', { hasText: 'La etiqueta dice «tazas al día». Habla de salud o de dosis' });
+  await dosis.getByRole('button', { name: 'Cambiar' }).click();
+  await pg.getByRole('heading', { name: 'Preparación' }).waitFor();
   await ir('/productos/hierba-demo/editar/nutrition_exempt');
   await pg.getByRole('radio', { name: /Lleva tabla/ }).check();
   await pg.getByRole('button', { name: 'Guardar' }).click();
@@ -795,6 +798,57 @@ test('la etiqueta va entera en «Así salen las hojas» y el verde de una fila e
   await ir('/imprimir/revisar');
   // La línea de corte cae en el filo del recorte: a ciertos anchos, el recorte redondeado la borraba
   assert.equal(await pg.locator('.hoja .etq-escala').first().evaluate((e) => getComputedStyle(e).overflow), 'visible');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('un texto que la norma no permite: es lo primero en la lista, en el producto y al imprimir, y se quita ahí mismo', { skip, timeout: 90_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const poner = (id, cambios) => pg.evaluate(async ([id, cambios]) => {
+    const p = { ...structuredClone(window.__etiquetas.estado.products.get(id)), ...cambios };
+    await window.__etiquetas.importar([{ ruta: `products/${id}.json`, contenido: p }]);
+  }, [id, cambios]);
+  // Le falta también el origen: antes ese aviso tapaba al del texto
+  await poner('mani-sin-origen', { highlight: ['TOSTADO, NO FRITO', 'SIN AZÚCAR AÑADIDA'] });
+  const dice = /^La etiqueta dice «SIN AZÚCAR AÑADIDA»\. Con esa frase, la norma exige otra que la etiqueta no trae/;
+  await ir('/productos');
+  await pg.getByRole('button', { name: 'Revisar Maní sin origen' }).click();
+  const items = pg.locator('#rev-productos-mani-sin-origen .rev-item');
+  assert.match(await items.nth(0).locator('p').innerText(), dice);
+  assert.match(await items.nth(1).locator('p').innerText(), /^Falta el país de origen/);
+  await ir('/productos/mani-sin-origen');
+  const notas = pg.locator('main .nota');
+  await notas.first().waitFor();
+  assert.equal(await notas.count(), 1);
+  assert.match(await notas.first().locator('.tx').innerText(), dice);
+
+  // Al imprimir nombra el producto; se quita ese texto (el otro destacado sigue) y se puede deshacer
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mani-sin-origen': { n: 1, peso: 100, variante: {} } }));
+  await ir('/imprimir/revisar');
+  const aviso = notas.filter({ hasText: 'La etiqueta de Maní sin origen dice «SIN AZÚCAR AÑADIDA».' });
+  await aviso.waitFor();
+  assert.match(await notas.first().innerText(), /SIN AZÚCAR AÑADIDA/);
+  const enEtiqueta = () => pg.evaluate(async () => (await window.__etiquetas.vistaPrevia('mani-sin-origen', { peso: 100, variante: {} })).html.includes('SIN AZÚCAR AÑADIDA'));
+  assert.equal(await enEtiqueta(), true);
+  await aviso.getByRole('button', { name: 'Quitar ese texto' }).click();
+  await aviso.waitFor({ state: 'detached' });
+  assert.deepEqual((await ficha(pg, 'mani-sin-origen')).highlight, ['TOSTADO, NO FRITO']);
+  assert.equal(await enEtiqueta(), false);
+  await pg.getByRole('button', { name: 'Deshacer' }).click();
+  await aviso.waitFor();
+  assert.deepEqual((await ficha(pg, 'mani-sin-origen')).highlight, ['TOSTADO, NO FRITO', 'SIN AZÚCAR AÑADIDA']);
+
+  // Con «Destacado: No va» el texto no sale en la etiqueta: tampoco el aviso
+  await poner('mani-sin-origen', { label_parts: { highlight: false } });
+  await aviso.waitFor({ state: 'detached' });
+
+  // En el nombre (y en la descripción, que sale de él) es un solo aviso y se cambia el nombre
+  await poner('mani-tostado', { product_name: 'Maní sin azúcar añadida', description: ['MANÍ SIN', 'AZÚCAR AÑADIDA', 'SIN AZÚCAR AÑADIDA'] });
+  await ir('/productos/mani-tostado/datos');
+  await notas.first().waitFor();
+  assert.equal(await notas.filter({ hasText: 'La etiqueta dice' }).count(), 1);
+  await notas.first().getByRole('button', { name: 'Cambiar nombre' }).click();
+  await pg.getByRole('heading', { name: 'Cambiar nombre' }).waitFor();
   assert.deepEqual(errores, []);
   await ctx.close();
 });

@@ -4,7 +4,7 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Interruptor, Ico, ir, avisar, fecha, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, eliminarProducto, leerArchivo } from '../datos/almacen.js';
-import { avisos, datosBase, estadosPendientes, deInternet, dePlanta, noDice } from '../productos-info.js';
+import { avisos, avisosTexto, datosBase, estadosPendientes, deInternet, dePlanta, noDice } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
 import { codigos } from './ajustes.js';
 import { conAro, libres } from '../colores.js';
@@ -16,7 +16,7 @@ import { textoAviso } from '../avisos.js';
 import { agregarAImprimir } from './imprimir.js';
 import { vieneDeImprimir, IrAImprimir } from '../vuelta.js';
 import { textoReceta } from './receta.js';
-import { nombreLinea } from './datos.js';
+import { nombreLinea, AvisoTexto } from './datos.js';
 import { limpio, conEseNombre, conOtroNombre } from '../nombres.js';
 
 const nombre = (id) => estado.products.get(id)?.product_name ?? id;
@@ -65,7 +65,7 @@ function AvisoProducto({ id }) {
   const a = avisos(id)[0];
   const nd = noDice(id);
   if (!a) return nd.map((c) => html`<${Nota} key=${c} accion=${T.lista.cambiar} onAccion=${() => ir(`/productos/${id}/editar/${c}`)}>${T.lista.noDice(nombreLinea(c))}<//>`);
-  const t = textoAviso(a, id);
+  const t = textoAviso(a);
   const comp = a.params?.component;
   return html`<${Nota} accion=${t.accion} onAccion=${() => ir(`/productos/${estado.products.has(comp) ? comp : id}/datos`)}>${t.texto}<//>`;
 }
@@ -98,12 +98,14 @@ export function Ficha({ id }) {
   const inactivo = p.status === 'inactive';
   const internet = deInternet(id);
   const leidos = (p.sources ?? []).some((s) => ['label_photo', 'web_capture', 'technical_sheet'].includes(s.kind));
+  const [texto] = avisosTexto(id);
   const codigoD = (p.presentations ?? []).map((x) => `${gramos(x.net_weight_g)}: ${x.barcode ?? T.ficha.sinCodigo}`).join(' · ');
   return html`<${Pantalla} sec="productos" titulo=${p.product_name}
     cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}
     fijo=${vieneDeImprimir() ? html`<${IrAImprimir} />` : html`<${Btn} onClick=${() => agregarAImprimir(id)}><span class="fila-ico"><${Ico} n="imp" />${T.ficha.imprimir}</span><//>`}>
+    ${texto && html`<${AvisoTexto} id=${id} aviso=${texto} />`}
     ${internet && html`<div class="grupo"><p><span class="et du"><${Ico} n="excl" />${T.ficha.internetT}</span></p><p>${T.ficha.internetD}</p></div>`}
-    ${sinDatos ? html`<${SinDatos} p=${p} />` : html`<${AvisoProducto} id=${id} />`}
+    ${sinDatos ? html`<${SinDatos} p=${p} />` : !texto && html`<${AvisoProducto} id=${id} />`}
     <button type="button" class="previa" aria-label=${T.ficha.verCompleta} onClick=${() => ir(`/productos/${id}/etiqueta`)}>
       ${v?.html ? html`<${VistaEtiqueta} vista=${v} zona="frente" alt=${T.ficha.previaAlt(p.product_name)} />`
       : html`<p class="chico" style="padding:16px">${v?.incompleta || v?.error ? T.ficha.sinDatos : T.comun.cargando}</p>`}</button>

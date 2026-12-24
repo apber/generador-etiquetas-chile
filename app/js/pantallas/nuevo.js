@@ -7,10 +7,10 @@ import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, eliminarProducto } from '../datos/almacen.js';
 import { prepareImage } from '../../../src/reading/image-browser.js';
 import { iniciarLectura, useLectura, cancelarLectura, avisosLectura } from '../lectura.js';
-import { avisos } from '../productos-info.js';
+import { avisos, esDeTexto } from '../productos-info.js';
 import { textoAviso } from '../avisos.js';
 import { esTelefono } from './imprimir.js';
-import { nombreCampo } from './datos.js';
+import { nombreCampo, arregloTexto } from './datos.js';
 import { CampoNombre, errorNombre } from './productos.js';
 import { buscarEn } from './lista.js';
 import { limpio, pareceMezcla, fichaSoloNombre } from '../nombres.js';
@@ -137,7 +137,7 @@ export function Lectura({ id }) {
   const faltan = [
     ...Object.entries(st).filter(([, s]) => s === 'doubtful').map(([k]) => ({ texto: T.avisos.dudoso(nombreCampo(k)), accion: 'Arreglar', ir: `/productos/${p.id}/editar/${k}` })),
     ...avisosLectura(l).filter((a) => !(a.data?.fields ?? a.data?.keys ?? []).some((k) => st[k])).map((a) => ({ texto: a.message, accion: T.avisos.revisar, ir: `/productos/${p.id}/datos` })),
-    ...avisos(p.id).map((a) => ({ texto: textoAviso(a).texto, accion: textoAviso(a).accion, ir: `/productos/${p.id}/datos` })),
+    ...avisos(p.id).map((a) => (esDeTexto(a) ? arregloTexto(p.id, a) : { ...textoAviso(a), ir: `/productos/${p.id}/datos` })),
   ];
   const n = faltan.length;
   return html`<${Pantalla} sec="productos" cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.nuevo.donde} />`}
@@ -147,7 +147,7 @@ export function Lectura({ id }) {
     <p>${n ? T.nuevo.faltaD : confirmando ? '' : T.nuevo.listoD}</p>
     <h2>${p.product_name}</h2>
     ${confirmando && html`<${Info}>${N.estado === 'espera' ? T.nuevo.confirmandoEspera : T.nuevo.confirmandoD}<//>`}
-    ${faltan[0] && html`<${Nota} accion=${faltan[0].accion} onAccion=${() => ir(faltan[0].ir)}>${faltan[0].texto}<//>`}
+    ${faltan[0] && html`<${Nota} accion=${faltan[0].accion} onAccion=${faltan[0].hacer ?? (() => ir(faltan[0].ir))}>${faltan[0].texto}<//>`}
     <${Btn} onClick=${() => ir(`/productos/${p.id}/etiqueta`)}>${T.nuevo.verEtiqueta}<//>
     <${Btn} tipo="secundario" onClick=${() => ir(`/productos/${p.id}/datos`)}>${T.nuevo.verDatos}<//>
     <${Btn} tipo="secundario" onClick=${() => ir(`/productos/${p.id}/nombre`)}>${T.ficha.cambiarNombre}<//>

@@ -45,8 +45,8 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   imprimir). Arriba, «Buscar producto» siempre visible (filtra mientras se escribe, sin tildes ni mayúsculas y por cualquier
   parte del nombre: `app/js/buscar.js`; la ✕ que borra es propia desde el 24-12-2026, porque la del navegador es chica y solo
   se ve mientras se escribe). Si un producto tiene algo por revisar, su
-  fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: datos de
-  internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
+  fila lleva ⚠ «Revisar» (48 px), que despliega una tarjeta bajo la fila con lo que falta y una acción: un texto que la
+  norma no permite, datos de internet («Sacar fotos de la bolsa»), sin datos, datos leídos por confirmar o el primer aviso. En Productos, arriba,
   «Códigos de barras» y «Colores del aro» (antes en Ajustes, que lo avisa una vez), un cuadro con el resumen, uno por
   línea («2 con datos por confirmar», «20 con datos de internet», «9 sin datos»; no se toca) y, junto al buscador, **«Filtros»** (16-12-2026): se
   abre bajo el buscador; con un filtro puesto el botón queda relleno y suma una ✕ que lo quita. La pestaña Productos ya
@@ -113,7 +113,9 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   sin tabla; con la tabla del proveedor va igual (voluntaria) y se puede quitar. Una infusión pide su «Preparación». La
   app avisa si un texto habla de salud o de dosis (diurético, depurativo, adelgaza, cura, alivia, «tazas al día»…), si
   aparece «sin azúcar añadida» (la app nunca la escribe) y, con los ingredientes de la bolsa (no con datos de internet),
-  si algo se llama chocolate sin «manteca de cacao».
+  si algo se llama chocolate sin «manteca de cacao». Desde el 24-12-2026 (0.12.0-beta.2), el aviso de un texto va primero en
+  la lista, en el producto y en sus datos, sale también en Revisar, dice qué texto es y por qué, y se arregla ahí mismo:
+  «Quitar ese texto» (del destacado, con «Deshacer»), «Cambiar» (la preparación) o «Cambiar nombre».
 - **«El proveedor no lo dice»:** el producto conserva ⚠ con «Cambiar» en la lista y en la ficha, sin sumar al resumen.
 - **Completar al imprimir (16-12-2026):** si a una etiqueta le falta «Contiene», «Puede contener», «Origen» o la «Preparación» de una infusión, Revisar lo
   resuelve en la misma pantalla con «Completar»; y quien llega a un producto desde Imprimir ve «Ir a imprimir»

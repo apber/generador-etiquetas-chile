@@ -8,7 +8,7 @@ import { Btn, Ico, ir } from '../ui.js';
 import { listaProductos, componentes, porRevisarDe, resumenRevisar, grupoDe } from '../productos-info.js';
 import { filtrarPorNombre } from '../buscar.js';
 import { textoAviso } from '../avisos.js';
-import { nombreLinea } from './datos.js';
+import { nombreLinea, arregloTexto } from './datos.js';
 import { limpio, comoNombre, conEseNombre } from '../nombres.js';
 import { estado } from '../datos/almacen.js';
 
@@ -21,6 +21,7 @@ export const buscarEn = (seccion, q) => Object.assign(memoria[seccion], { q, fil
 /** Texto y acción de cada cosa por revisar (productos-info.js → porRevisarDe). */
 function textoRevisar(it) {
   const L = T.lista;
+  if (it.tipo === 'texto') return arregloTexto(it.id, it.aviso);
   if (it.tipo === 'internet') return { texto: L.internet, accion: L.sacarFotos };
   if (it.tipo === 'sinDatos') return it.mezcla ? { texto: L.sinDatosMezcla, accion: L.armarReceta } : { texto: L.sinDatos, accion: L.sacarFotos };
   if (it.tipo === 'planta') return { texto: L.planta(it.texto), accion: L.verDatos };
@@ -35,7 +36,7 @@ function TarjetaRevisar({ id, items }) {
   return html`<div class="rev-tarjeta" id=${id}>${items.map((it, i) => {
     const t = textoRevisar(it);
     return html`<div class="rev-item" key=${i}><p>${t.texto}</p>
-      <button type="button" class="pastilla" onClick=${() => ir(it.ruta)}>${t.accion}</button>
+      <button type="button" class="pastilla" onClick=${t.hacer ?? (() => ir(it.ruta))}>${t.accion}</button>
       ${it.internet && html`<button type="button" class="pastilla" onClick=${() => ir(it.internet)}>${T.lista.rellenar}</button>`}</div>`;
   })}</div>`;
 }

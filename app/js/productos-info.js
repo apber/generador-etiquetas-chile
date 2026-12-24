@@ -1,7 +1,7 @@
 // Lo que la app necesita saber de cada producto: orden, si tiene algo por revisar y los avisos para la usuaria.
 import { estado, tienda } from './datos/almacen.js';
 import { buildLabelData } from '../../src/label-data.js';
-import { appLabelData } from '../../src/app-label.js';
+import { appLabelData, labelParts } from '../../src/app-label.js';
 import { tableExemption } from '../../src/label-data.js';
 import { isPlantRecord } from '../../src/working-record.js';
 import { esDeInternet, codigoBase } from './buscar.js';
@@ -26,14 +26,28 @@ const CAMPO_AVISO = { missing_contains: 'contains', missing_may_contain: 'may_co
   missing_ingredients: 'ingredients', missing_serving: 'serving', missing_preparation: 'usage_instructions' };
 const campoDe = (a) => (a.code.startsWith('missing_nutrient') ? a.params?.key : codigoBase(a.code) === 'seal_unknown' ? a.params?.nutrient : CAMPO_AVISO[a.code]);
 
-/** Avisos que piden revisar algo (no confirmados), sin los de datos leídos que se muestran por su estado. */
+/** ¿Es un aviso por un texto de la etiqueta que la norma no permite («sin azúcar añadida», salud o dosis…)? */
+export const esDeTexto = (a) => a.code.startsWith('claim_');
+// Dónde se cambia ese texto: la descripción del frente sale del nombre
+const lugarDelTexto = (a) => (a.fields[0] === 'description' ? 'product_name' : a.fields[0]);
+
+/**
+ * Avisos que piden revisar algo (no confirmados), sin los de datos leídos que se muestran por su estado. Primero, los de
+ * un texto que la norma no permite (24-12-2026; antes el del origen que falta los tapaba), uno por lugar.
+ */
 export function avisos(id) {
   const d = datosBase(id);
   if (d.error) return [{ code: 'error', message: d.error }];
-  const st = estado.products.get(id)?.field_states ?? {};
-  return (d.alerts ?? []).filter((a) => !a.confirmed && !SIN_MARCA.has(codigoBase(a.code)) && (a.print === 'ask' || a.print === 'review' || d.incomplete)
+  const p = estado.products.get(id);
+  const st = p?.field_states ?? {};
+  const lista = (d.alerts ?? []).filter((a) => !a.confirmed && !SIN_MARCA.has(codigoBase(a.code)) && (a.print === 'ask' || a.print === 'review' || d.incomplete)
     && !(st[campoDe(a)] && st[campoDe(a)] !== 'confirmed'));
+  // Con «Destacado: No va», ese texto no sale en la etiqueta
+  const textos = lista.filter((a) => esDeTexto(a) && (labelParts(p).highlight || a.fields[0] !== 'highlight'));
+  return [...textos.filter((a, i) => textos.findIndex((b) => lugarDelTexto(b) === lugarDelTexto(a)) === i), ...lista.filter((a) => !esDeTexto(a))];
 }
+/** Los de un texto que la norma no permite: también salen al imprimir. */
+export const avisosTexto = (id) => avisos(id).filter(esDeTexto);
 
 /** Datos leídos sin confirmar: { dudosos: [clave], porConfirmar: [clave] }. */
 export function estadosPendientes(id) {
@@ -147,26 +161,26 @@ export function grupoDe(p) {
 }
 
 /**
- * Qué mostrar en la tarjeta de «Revisar» de un producto: [{ texto, accion, ruta }], lo más importante primero
- * (sin datos, datos de internet y el primer dato por confirmar). Vacío: nada que revisar.
+ * Qué mostrar en la tarjeta de «Revisar» de un producto: [{ texto, accion, ruta }], lo más importante primero (un texto
+ * que la norma no permite, sin datos, datos de internet y el primer dato por confirmar). Vacío: nada que revisar.
  */
 export function porRevisarDe(id) {
   const p = estado.products.get(id);
   if (!p) return [];
   const fotos = `/productos/${id}/fotos/nuevas`;
   const internet = `/productos/${id}/internet`;
+  const out = avisosTexto(id).map((aviso) => ({ tipo: 'texto', id, aviso }));
   if (p.status === 'pending') {
-    if (p.type === 'mix') return [{ tipo: 'sinDatos', mezcla: true, ruta: `/productos/${id}/receta` }];
-    return [estado.pedidos.has(id) ? { tipo: 'pedido', ruta: fotos } : { tipo: 'sinDatos', ruta: fotos, ...(p.nutrition_exempt ? {} : { internet }) }];
+    if (p.type === 'mix') return [...out, { tipo: 'sinDatos', mezcla: true, ruta: `/productos/${id}/receta` }];
+    return [...out, estado.pedidos.has(id) ? { tipo: 'pedido', ruta: fotos } : { tipo: 'sinDatos', ruta: fotos, ...(p.nutrition_exempt ? {} : { internet }) }];
   }
-  const out = [];
   if (esDeInternet(p)) out.push({ tipo: 'internet', ruta: fotos });
   const e = estadosPendientes(id);
   // Una hierba, infusión o especia que la app reconoció por su nombre: los ingredientes esperan un vistazo (23-12-2026)
   if (dePlanta(p)) out.push({ tipo: 'planta', texto: p.composition.ingredients, ruta: `/productos/${id}/datos` });
   else if (e.dudosos.length || e.porConfirmar.length) out.push({ tipo: 'leidos', dudosos: e.dudosos.length, porConfirmar: e.porConfirmar.length, ruta: `/productos/${id}/datos` });
   else {
-    const a = avisos(id)[0];
+    const a = avisos(id).find((x) => !esDeTexto(x));
     const comp = a?.params?.component;   // en una mezcla, el dato se completa en el ingrediente
     if (a) out.push({ tipo: 'aviso', aviso: a, ruta: `/productos/${estado.products.has(comp) ? comp : id}/datos`,
       ...(codigoBase(a.code) === 'missing_nutrient' && p.type === 'simple' ? { internet } : {}) });

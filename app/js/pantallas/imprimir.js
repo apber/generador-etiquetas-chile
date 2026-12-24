@@ -6,11 +6,11 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, Detalle, ir, avisar, pl, fecha, hora, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarSeleccion, guardarProducto, anotarImpresion, agregarParaImprimir, quitarParaImprimir } from '../datos/almacen.js';
-import { listaProductos, componentes, faltaCompletar, faltaNorma, conInternet, fotosParaInternet } from '../productos-info.js';
+import { listaProductos, componentes, faltaCompletar, faltaNorma, conInternet, fotosParaInternet, avisosTexto } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
 import { planHojas, hojaPdf, hojaPagina, vistaPrevia, prepararLista, conPdf, indicePeso } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
-import { EditorCampo, nombreLinea, valorLinea, confirmarCampo, proveedorNoDice } from './datos.js';
+import { EditorCampo, nombreLinea, valorLinea, confirmarCampo, proveedorNoDice, AvisoTexto } from './datos.js';
 import { textoReceta } from './receta.js';
 import { nextFreeBarcode } from '../../../src/barcodes.js';
 import { labelBox } from '../../../src/sheet/plan.js';
@@ -351,6 +351,7 @@ export function Revisar() {
   return html`<${Pantalla} sec="imprimir" titulo=${T.revisar.titulo}
     cab=${html`<${Cab} volver="/imprimir" etiquetaVolver="Volver a elegir los productos" donde=${T.imprimir.titulo} />`}>
     <${AvisoRespaldo} prep=${prep} />
+    ${l.flatMap((it) => avisosTexto(it.id).map((a) => html`<${AvisoTexto} key=${`t-${it.id}-${a.code}`} id=${it.id} aviso=${a} producto=${nombre(it.id)} />`))}
     ${l.filter((it) => norma.has(it.id)).map((it) => html`<${FaltaNorma} key=${`n-${it.id}`} it=${it} f=${norma.get(it.id)} />`)}
     ${l.filter((it) => !norma.has(it.id)).map((it) => html`<${FaltaCompletar} key=${`f-${it.id}`} it=${it} abierta=${abierta} onAbrir=${setAbierta} />`)}
     ${l.filter(conInternet).map((it) => {
