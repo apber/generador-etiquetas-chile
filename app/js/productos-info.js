@@ -128,9 +128,10 @@ export function faltaNorma(it) {
   if (sin('contains')) falta.push('allergens'); else if (sin('may_contain')) falta.push('may_contain');
   if (sin('country_of_origin')) falta.push('origin');
   if (!mezcla && lineasDe(p).includes('usage_instructions') && sin('usage_instructions')) falta.push('preparation');
-  // Qué abrir: la receta de una mezcla que no la tiene; la ficha que no tiene datos (fotos) o la que tiene algo suelto
-  if (mezcla && !fichas.length) return { falta, sellos: true, accion: 'receta', id: it.id };
-  const mala = fichas.find((x) => !x || x.status === 'pending') ?? fichas.find((x) => !x.composition?.ingredients || !Object.keys(x.nutrition?.per_100g ?? {}).length) ?? fichas[0];
+  // Qué abrir: la receta de una mezcla que no la tiene, o que lleva un producto que ya no está; la ficha que no tiene datos
+  // (fotos) o la que tiene algo suelto
+  if (mezcla && (!fichas.length || fichas.includes(undefined))) return { falta, sellos: true, accion: 'receta', id: it.id };
+  const mala = fichas.find((x) => x.status === 'pending') ?? fichas.find((x) => !x.composition?.ingredients || !Object.keys(x.nutrition?.per_100g ?? {}).length) ?? fichas[0];
   return { falta, sellos: Boolean(d.seals.unknown), accion: mala?.status === 'pending' ? 'fotos' : 'datos', id: mala?.id ?? it.id };
 }
 /** ¿La etiqueta de este pedido lleva una tabla de internet (la del producto o la de un ingrediente)? */

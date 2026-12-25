@@ -11,6 +11,7 @@ import { ListaProductos } from './lista.js';
 import { planHojas, hojaPdf, hojaPagina, vistaPrevia, prepararLista, conPdf, indicePeso } from '../etiquetas.js';
 import { VistaEtiqueta } from '../vista-etiqueta.js';
 import { EditorCampo, nombreLinea, valorLinea, confirmarCampo, proveedorNoDice, AvisoTexto } from './datos.js';
+import { NoEsta } from './productos.js';
 import { textoReceta } from './receta.js';
 import { nextFreeBarcode } from '../../../src/barcodes.js';
 import { labelBox } from '../../../src/sheet/plan.js';
@@ -28,7 +29,7 @@ const nombre = (id) => estado.products.get(id)?.product_name ?? id;
 /** Peso y variante por defecto: los de la última impresión del producto o su primera presentación. */
 export function porDefecto(id) {
   const p = estado.products.get(id);
-  return { peso: p.last_print?.net_weight_g ?? p.presentations?.[0]?.net_weight_g ?? 50, variante: p.last_print?.variant ?? {} };
+  return { peso: p?.last_print?.net_weight_g ?? p?.presentations?.[0]?.net_weight_g ?? 50, variante: p?.last_print?.variant ?? {} };
 }
 const sel = () => estado.seleccion;
 export const lista = () => Object.entries(sel()).filter(([id, s]) => s.n > 0 && estado.products.has(id))
@@ -158,7 +159,7 @@ export function Peso({ id, desde }) {
   const [variante, setVariante] = useState(s.variante ?? {});
   const [codigo, setCodigo] = useState(null);   // decisión sobre el peso nuevo: 'asignado' | 'sin'
   const campo = useRef(null);
-  if (!p) return null;
+  if (!p) return html`<${NoEsta} />`;
   const pesoOtro = Number(otro.replace(',', '.'));
   const otroOk = Number.isFinite(pesoOtro) && pesoOtro >= 1 && pesoOtro <= 5000;
   const peso = eleccion === 'otro' ? (otroOk ? pesoOtro : null) : Number(eleccion);

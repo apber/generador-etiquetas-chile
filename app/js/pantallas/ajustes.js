@@ -9,6 +9,7 @@ import { ENTORNO, conOneDrive, esDev } from '../config.js';
 import { sinc, pendientes, sincronizar } from '../datos/onedrive.js';
 import { sesionGuardada, salir } from '../datos/sesion.js';
 import { esTelefono } from './imprimir.js';
+import { NoEsta } from './productos.js';
 import { telefonoListo } from './impresora.js';
 import { logoUrl } from '../marco.js';
 import { libres, conAro, impresasDe, nombreColor, letraDe } from '../colores.js';
@@ -178,7 +179,8 @@ export function Pasar2({ num, id }) {
   const c = buscar(num);
   const p = estado.products.get(id);
   const [peso, setPeso] = useState(p?.presentations?.[0]?.net_weight_g);
-  if (!c || !p) return null;
+  if (!p) return html`<${NoEsta} />`;
+  if (!c) return null;
   const pr = p.presentations.find((x) => x.net_weight_g === peso);
   const imp = c.asignado && c.id ? impresasCon(num) : { n: 0 };
   const pasar = async () => {

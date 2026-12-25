@@ -1187,3 +1187,28 @@ test('apenas se ve una pantalla, la app ya responde: no se pierde un toque ni un
   assert.deepEqual(errores, []);
   await ctx.close();
 });
+
+test('si un producto ya no está, nada queda trabado: la mezcla que lo llevaba se puede revisar y su pantalla lo dice', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  const titulo = (name) => pg.getByRole('heading', { name }).waitFor();
+  await ir('/productos/mani-tostado/eliminar');
+  await pg.getByRole('button', { name: 'Eliminar producto' }).click();
+  await pg.getByText('Se eliminó «Maní tostado».').waitFor();
+  // Antes, «Revisar e imprimir» no hacía nada con una mezcla a la que le faltaba un ingrediente
+  await pg.evaluate(() => window.__etiquetas.guardarSeleccion({ 'mezcla-demo': { n: 1, peso: 150, variante: {} } }));
+  await ir('/imprimir');
+  await pg.getByRole('button', { name: /^Revisar e imprimir/ }).click();
+  await titulo('Revisa antes de imprimir');
+  await pg.getByText(/^La etiqueta de Mezcla demo no cumple la norma: faltan los ingredientes/).waitFor();
+  await pg.getByRole('button', { name: 'Armar la receta' }).click();
+  await titulo('Receta de Mezcla demo');
+  // Desaparece con su pantalla abierta (lo borraron en OneDrive): antes quedaba en blanco
+  await ir('/imprimir/peso/pasas-con-aceite');
+  await titulo('Pasas');
+  await pg.evaluate(async () => { const a = await import('/app/js/datos/almacen.js'); await a.borrarArchivo('products/pasas-con-aceite.json'); await a.cargar(); });
+  await titulo('Este producto ya no está');
+  await ir('/codigos/0000000000000/pasar/mani-tostado');
+  await titulo('Este producto ya no está');
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
