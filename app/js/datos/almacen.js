@@ -64,9 +64,9 @@ const esJson = (ruta) => ruta.endsWith('.json');
  * Guarda un archivo en la copia local. contenido: objeto (JSON) o Blob. Si estaba por borrarse en OneDrive («Deshacer»
  * o el mismo nombre otra vez), ya no se borra: antes se subía y se borraba enseguida, también en la copia local (23-12-2026).
  */
-export async function escribir(ruta, contenido, { pendiente = true, eTag = null } = {}) {
+export async function escribir(ruta, contenido, { pendiente = true } = {}) {
   const prev = await bd.leer(`f:${ruta}`);
-  await bd.guardar(`f:${ruta}`, { ruta, contenido, pendiente, eTag: eTag ?? prev?.eTag ?? null, fecha: new Date().toISOString() });
+  await bd.guardar(`f:${ruta}`, { ruta, contenido, pendiente, eTag: prev?.eTag ?? null, id: prev?.id ?? null, fecha: new Date().toISOString() });
   if (pendiente) await bd.borrar(`borrado:${ruta}`);
 }
 export async function borrarArchivo(ruta) {

@@ -13,6 +13,12 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   `para-imprimir/`, `fotos/<id>/`, `lecturas/<id>/` y `pedidos/<id>.json` (datos que alguien debe completar); opcional,
   `referencias/alimentos.json` (alimentos revisados propios, con el formato de `data/reference-foods.json`). La sincronización (`app/js/datos/onedrive.js`) sube lo cambiado y
   baja lo nuevo (consulta delta de Microsoft Graph).
+  **Lo que se borra o cambia de nombre en OneDrive, u otro dispositivo elimina, sale también de la app (25-12-2026,
+  0.13.0-beta.2):** cada archivo se sigue por su id, porque de lo borrado la consulta delta no dice en qué carpeta estaba
+  (antes se reconocía por la ruta y quedaba para siempre). No se saca lo que se cambió en el dispositivo (se vuelve a
+  subir) ni nada si falta la carpeta entera (también `company.json`). La primera vez, y cuando la marca de cambios vence,
+  se pide la lista completa y sale lo que no viene en ella. test/onedrive.test.js lo prueba con un OneDrive de mentira que
+  contesta con la forma que documenta Microsoft.
   **Primera vez:** si la carpeta de OneDrive no existe o está vacía, la app ofrece «Cargar los datos desde un archivo»:
   se elige la copia de la carpeta (.zip; `src/zip-read.js`) y la app la guarda y la sube (OneDrive crea la carpeta).
   Solo aparece con la carpeta vacía, así que no puede pisar datos.

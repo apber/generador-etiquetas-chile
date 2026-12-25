@@ -29,6 +29,12 @@ export const bd = {
   leer: (k) => op('readonly', (s) => s.get(k)),
   guardar: (k, v) => op('readwrite', (s) => s.put(v, k)),
   borrar: (k) => op('readwrite', (s) => s.delete(k)),
+  /** Cambia un valor sin que nadie escriba entre medio. f(valor) devuelve el nuevo, null para borrarlo o undefined para dejarlo igual. */
+  cambiar: (k, f) => op('readwrite', (s) => {
+    const r = s.get(k);
+    r.onsuccess = () => { const v = f(r.result); if (v === null) s.delete(k); else if (v !== undefined) s.put(v, k); };
+    return r;
+  }),
   /** Claves que empiezan con el prefijo. */
   async claves(prefijo = '') {
     const todas = await op('readonly', (s) => s.getAllKeys());

@@ -1,10 +1,12 @@
 // Sincronización con la carpeta de OneDrive (en la cuenta de la usuaria). Primero sube lo
 // cambiado en el dispositivo, después baja lo cambiado en OneDrive (consulta «delta»: solo lo nuevo desde la última vez).
 // Si un archivo cambió en los dos lados, gana el último que se subió (OneDrive guarda las versiones anteriores).
+// Cada archivo se sigue por su id de OneDrive: de lo borrado, la consulta delta no dice en qué carpeta estaba (25-12-2026).
+// Lo que se cambia aquí mientras se sincroniza no se pierde: queda pendiente y se sube la próxima vez.
 
 import { ENTORNO, conOneDrive } from '../config.js';
 import { bd } from './bd.js';
-import { cargar, escribir, avisarCambio, estado } from './almacen.js';
+import { cargar, avisarCambio, estado } from './almacen.js';
 import { tokenGraph } from './sesion.js';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0';
@@ -30,13 +32,12 @@ async function graph(ruta, { metodo = 'GET', cuerpo, tipo, crudo = false } = {})
 // archivo (al procesarlo después de subirlo, el eTag cambia y se volvería a bajar todo). Sin cTag, el eTag.
 const marcaDe = (it) => it?.cTag ?? it?.eTag ?? null;
 
-/** Sube un archivo (JSON o Blob). Devuelve su marca de versión. */
+/** Sube un archivo (JSON o Blob). Devuelve cómo quedó en OneDrive. */
 async function subir(ruta, contenido) {
   const esBlob = contenido instanceof Blob;
   const cuerpo = esBlob ? contenido : JSON.stringify(contenido, null, 2);
   const tipo = esBlob ? (contenido.type || 'application/octet-stream') : 'application/json';
-  const it = await graph(`/me/drive/root:/${enc(`${carpeta()}/${ruta}`)}:/content`, { metodo: 'PUT', cuerpo, tipo });
-  return marcaDe(it);
+  return graph(`/me/drive/root:/${enc(`${carpeta()}/${ruta}`)}:/content`, { metodo: 'PUT', cuerpo, tipo });
 }
 
 // La consulta delta no trae la dirección de descarga (@microsoft.graph.downloadUrl): sin ella se baja con /content.
@@ -70,6 +71,21 @@ function rutaRelativa(item) {
   return sub ? `${sub}/${item.name}` : item.name;
 }
 
+/**
+ * Saca de la copia local lo que ya no está en OneDrive. donde: id → ruta de cada archivo que nombró OneDrive (null si lo
+ * borraron); completa: mandó la lista entera, así que lo que no nombró tampoco está. No se saca lo cambiado aquí (se vuelve a
+ * subir), lo recién subido (puede no salir todavía en la lista) ni nada si también falta company.json: ahí no borraron un
+ * archivo, falta la carpeta entera. Devuelve cuántos sacó.
+ */
+async function sacarLoQueNoEsta(donde, completa, subidos) {
+  const enSuLugar = (v) => donde.get(v.id)?.toLowerCase() === v.ruta.toLowerCase();   // OneDrive no distingue mayúsculas
+  const falta = (v) => !v.pendiente && v.eTag && !subidos.has(v.ruta) && (donde.has(v.id) ? !enSuLugar(v) : completa);
+  const fuera = (await bd.todos('f:')).filter(([, v]) => falta(v));
+  if (fuera.some(([, v]) => v.ruta === 'company.json')) return 0;
+  for (const [k] of fuera) await bd.cambiar(k, (v) => (v && falta(v) ? null : undefined));
+  return fuera.length;
+}
+
 let enCurso = null;
 /** Sube lo pendiente y baja lo nuevo. Se puede llamar seguido: si ya está corriendo, espera esa misma. */
 export function sincronizar() {
@@ -80,34 +96,45 @@ export function sincronizar() {
     try {
       await repararDescargas();
       // 1. Subir
-      for (const [k, v] of await bd.todos('f:')) {
+      const locales = await bd.todos('f:'), subidos = new Set();
+      for (const [k, v] of locales) {
         if (!v.pendiente) continue;
-        const eTag = await subir(v.ruta, v.contenido);
-        const actual = await bd.leer(k);
-        if (actual && actual.fecha === v.fecha) await bd.guardar(k, { ...actual, pendiente: false, eTag });
+        const it = await subir(v.ruta, v.contenido);
+        subidos.add(v.ruta);
+        await bd.cambiar(k, (actual) => (actual?.fecha === v.fecha ? { ...actual, pendiente: false, eTag: marcaDe(it), id: it?.id ?? null } : undefined));
       }
       for (const [k, v] of await bd.todos('borrado:')) {
         await graph(`/me/drive/root:/${enc(`${carpeta()}/${v.ruta}`)}`, { metodo: 'DELETE' });
         await bd.borrar(k);
       }
-      // 2. Bajar lo cambiado
-      let url = (await bd.leer('delta')) ?? `/me/drive/root:/${enc(carpeta())}:/delta`;
-      let cambios = 0;
+      // 2. Bajar lo cambiado desde la última vez. Sin esa marca, o si falta el id de un archivo (copias de antes del
+      // 25-12-2026), se pide la lista completa
+      const sinId = locales.some(([, v]) => !v.pendiente && v.eTag && !v.id);
+      const desde = sinId ? null : await bd.leer('delta');
+      let url = desde ?? `/me/drive/root:/${enc(carpeta())}:/delta`;
+      let completa = !desde, cambios = 0;
+      const donde = new Map();
       for (;;) {
         const pag = await graph(url);
         if (!pag) break;   // la carpeta todavía no existe: se crea al subir el primer archivo
         for (const it of pag.value ?? []) {
           if (it.folder) continue;
+          if (it.deleted) { donde.set(it.id, null); continue; }
           const ruta = rutaRelativa(it);
-          if (!ruta) continue;
+          if (!ruta) { completa = false; continue; }   // no se sabe cuál es: la lista no sirve para dar otros por borrados
+          donde.set(it.id, ruta);
           const local = await bd.leer(`f:${ruta}`);
-          if (it.deleted) { if (local && !local.pendiente) { await bd.borrar(`f:${ruta}`); cambios++; } continue; }
           if (local?.pendiente) continue;            // cambiado aquí después de subir: se sube en la próxima
-          if (local?.eTag && (local.eTag === it.cTag || local.eTag === it.eTag)) continue;
-          await escribir(ruta, await bajar(it), { pendiente: false, eTag: marcaDe(it) });
+          if (local?.eTag && (local.eTag === it.cTag || local.eTag === it.eTag)) {
+            if (local.id !== it.id) await bd.cambiar(`f:${ruta}`, (v) => (v ? { ...v, id: it.id } : undefined));
+            continue;
+          }
+          const contenido = await bajar(it);
+          await bd.cambiar(`f:${ruta}`, (v) => (v?.pendiente ? undefined : { ruta, contenido, pendiente: false, eTag: marcaDe(it), id: it.id, fecha: new Date().toISOString() }));
           cambios++;
         }
         if (pag['@odata.nextLink']) { url = pag['@odata.nextLink']; continue; }
+        cambios += await sacarLoQueNoEsta(donde, completa, subidos);
         if (pag['@odata.deltaLink']) await bd.guardar('delta', pag['@odata.deltaLink']);
         break;
       }

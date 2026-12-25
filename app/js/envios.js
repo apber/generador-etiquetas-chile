@@ -37,6 +37,7 @@ async function loQueHay() {
  * 'sinDatos' (allá no los tiene), 'distintos', 'nuevos' (allá no está), 'sinSaber' o 'logos'.
  */
 export async function comparar() {
+  await sincronizar();   // primero, lo último de esta carpeta: un logo que borraron en OneDrive no se ofrece
   const { disponible, envios, resumen: alla } = await api.envios('estado');
   if (!disponible) return { disponible };
   const aqui = await loQueHay();
