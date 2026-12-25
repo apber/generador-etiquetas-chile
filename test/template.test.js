@@ -1,5 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ean13Modules, ean13Svg } from '../src/template/ean13-svg.js';
 import { qrMatrix, qrSvg } from '../src/template/qr-svg.js';
 import { VARIANTS } from '../src/template/back.js';
@@ -116,6 +121,17 @@ try {
   const { openRenderer } = await import('../src/node/render-label.js');
   renderer = openRenderer;
 } catch { renderer = null; }
+
+test('without the label fonts (no network) it says so and the process ends: no browser is left open', { skip: !renderer && 'Chromium not installed (npx playwright install chromium)' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'letras-'));
+  const code = `globalThis.fetch = async () => { throw new Error('no network'); };
+    const { openRenderer } = await import('./src/node/render-label.js');
+    await openRenderer().catch((e) => console.log(e.message));`;
+  const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: fileURLToPath(new URL('..', import.meta.url)), env: { ...process.env, LABEL_FONTS_DIR: dir }, encoding: 'utf8', timeout: 20_000 });
+  rmSync(dir, { recursive: true, force: true });
+  // r.error says it ran out of time: Playwright closes the browser when the process is stopped, and it then ends with 0
+  assert.deepEqual([r.error?.code, r.status, r.stdout.trim()], [undefined, 0, 'Could not download Montserrat.ttf: no network']);
+});
 
 test('layout in the browser: every demo label gets a length, nothing passes the cut', { skip: !renderer && 'Chromium not installed (npx playwright install chromium)' }, async () => {
   const store = loadFolder(DEMO_FOLDER);

@@ -29,9 +29,11 @@ export function loadAssets(file) {
 
 /** Opens a browser for several labels. */
 export async function openRenderer() {
+  // The fonts first: if they cannot be downloaded, a browser already open would stay open and the process would never end
+  // (the tests on GitHub got stuck like that on 24 and 25-12-2026)
+  const fontsCss = await labelFontsCss();
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
-  const fontsCss = await labelFontsCss();
   const dir = mkdtempSync(join(tmpdir(), 'etiqueta-'));
   let k = 0;
   return {

@@ -15,6 +15,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4  # the label fonts: without it, every run downloads them and fails when GitHub does not serve them
+        with:
+          path: .cache/fonts
+          key: label-fonts-${{ hashFiles('src/node/fonts.js') }}
       - run: npx playwright install --with-deps chromium
       - run: npm run validate
       - run: npm test

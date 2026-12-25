@@ -29,8 +29,8 @@ function inlineImages(html) {
  * Returns { pdf, html, plan, labels: { id: { lengthMm, variant, cut } }, skipped }.
  */
 export async function makeSheet(store, entries, options = {}) {
-  const r = await openRenderer();
   const fontsCss = await labelFontsCss();
+  const r = await openRenderer();
   const labels = {};
   const skipped = [];
   try {
