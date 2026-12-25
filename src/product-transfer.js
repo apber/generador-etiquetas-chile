@@ -1,8 +1,9 @@
 // Product records that travel from the test copy of the app to the company's (24-12-2026; app/js/envios.js): what goes, what
-// stays as the company has it, and a fingerprint of the data to know what differs between the two copies. A record is
-// the products/<id>.json file as saved (not the working record of the app). Pure functions, for the browser and Node.
+// stays as the company has it, and a fingerprint of the data to know what differs between the two copies. And before that,
+// from a .zip to the test copy (25-12-2026; app/js/cargar-fichas.js). A record is the products/<id>.json file as saved (not
+// the working record of the app). Pure functions, for the browser and Node.
 
-import { withoutPlantGuess } from './working-record.js';
+import { withoutPlantGuess, workingRecord } from './working-record.js';
 import { sha256Hex } from './app-label.js';
 
 /** What each copy decides for itself: weights and barcodes, ring color, what the label carries and the last print. */
@@ -74,4 +75,57 @@ export function receiveRecord(mine, sent, { products = [], freeColor = null } = 
     presentations: sent.presentations.map((x) => (barcodes.has(x.barcode) ? { ...x, barcode: null, barcode_source: null } : x)) };
   for (const k of OWN) if (mine?.[k] != null) next[k] = mine[k];
   return next;
+}
+
+// ---- From a .zip to the test copy ----
+
+const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;   // it is also the name of its file
+const TYPES = ['simple', 'mix', 'management_only'], STATUSES = ['active', 'inactive', 'pending'];
+
+/** Does this look like a product record? (its identity and what every screen needs; the app also tries its label) */
+const isRecord = (p) => ID.test(p?.id ?? '') && typeof p.product_name === 'string' && Boolean(p.product_name.trim()) && TYPES.includes(p.type)
+  && STATUSES.includes(p.status) && Array.isArray(p.presentations) && p.presentations.length > 0 && p.presentations.every((x) => x?.net_weight_g > 0);
+
+/**
+ * The records in a .zip: the files of its products/ folder or, if it has none, every .json. files: [{ name, bytes }].
+ * Returns { records, bad: [{ name, why }], others }: bad = files that cannot be used ('json': unreadable; 'record': not a
+ * product record; 'repeated': its product came before); others = how many files are something else.
+ */
+export function recordsIn(files) {
+  const json = files.filter((f) => /\.json$/i.test(f.name));
+  const inFolder = json.filter((f) => /(^|\/)products\/[^/]+$/.test(f.name));
+  const candidates = inFolder.length ? inFolder : json;
+  const records = [], bad = [];
+  for (const { name, bytes } of candidates) {
+    let p;
+    try { p = JSON.parse(new TextDecoder().decode(bytes)); } catch { bad.push({ name, why: 'json' }); continue; }
+    if (!isRecord(p)) bad.push({ name, why: 'record' });
+    else if (records.some((r) => r.id === p.id)) bad.push({ name, why: 'repeated' });
+    else records.push(p);
+  }
+  return { records, bad, others: files.length - candidates.length };
+}
+
+/**
+ * The record as it stays in the test copy when it is loaded from a file. The file wins, also in weights, barcodes and
+ * color; what it does not say of that (or of the last print) stays as it is here. mine: the one here, or null.
+ */
+export function loadRecord(mine, file) {
+  const next = { ...file };
+  for (const k of OWN) if (next[k] == null && mine?.[k] != null) next[k] = mine[k];
+  return next;
+}
+
+/** Fields that another part compares, or that do not matter (how it was read, its last print). */
+const COMPARED = new Set(['product_name', 'description', 'highlight', 'composition', 'nutrition', 'nutrition_exempt', 'recipe', 'type', 'status',
+  'field_states', 'nutrition_reference', 'sources', 'reading', ...OWN]);
+/** What a file can change: the data, what each copy decides and any field this list does not know yet. */
+const FILE_PARTS = { ...PARTS, weights: (p) => p.presentations, color: (p) => p.ring_color?.toUpperCase(), label: (p) => [p.label_parts, p.confirmed_alerts],
+  other: (p) => [...PARTS.other(p), Object.entries(p).filter(([k]) => !COMPARED.has(k)).sort()] };
+
+/** Parts of a record that change if next (loadRecord) replaces mine. */
+export function changedParts(mine, next) {
+  // A record without data compares the same whether or not the app has saved it with its empty fields
+  const [a, b] = [mine, next].map((p) => withoutPlantGuess(workingRecord(p)));
+  return Object.entries(FILE_PARTS).filter(([, of]) => JSON.stringify(canonical(of(a))) !== JSON.stringify(canonical(of(b)))).map(([k]) => k);
 }

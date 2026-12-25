@@ -288,11 +288,13 @@ body{background:#F8F3E8}
 .hueco-hoja{animation:latir 1.6s ease-in-out infinite}
 @keyframes latir{50%{background:var(--sup)}}
 @media (prefers-reduced-motion:reduce){.hueco,.hueco-hoja{animation:none}}
-/* También el título de cada grupo en «Enviar», con «Marcar todos» */
+/* También el título de cada grupo en «Cargar fichas» y «Enviar a producción», con «Marcar todos» */
 .elegidas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px}
 .elegidas .chico{margin:0}
 .app .elegidas .btn{width:auto;flex:none}
 .app .grupo>.elegidas .btn{padding-inline:0}
+/* «Cargar fichas»: el nombre del .zip y «Elegir otro archivo» */
+.archivo{display:flex;flex-direction:column;align-items:flex-start;gap:8px;overflow-wrap:anywhere}
 /* Listas de Imprimir y Productos (14-12-2026): buscador, línea de resumen, ⚠ «Revisar» por fila y su tarjeta */
 .tarjeta.lista>.prod{border-top:1.5px solid var(--sup2)}
 .tarjeta.lista>.prod:first-child{border-top:0}

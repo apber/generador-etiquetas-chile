@@ -454,29 +454,55 @@ export const T = {
     noResponde: 'Pedidos de la empresa: el servidor no respondió.',
   },
 
+  // ---- Solo en la app dev: elegir productos con casillas, para cargarlos o enviarlos ----
+  casillas: {
+    marcar: 'Marcar todos', desmarcar: 'Desmarcar todos',
+    parte: { name: 'nombre', texts: 'descripción o destacado', composition: 'ingredientes, alérgenos u origen', nutrition: 'tabla nutricional', recipe: 'receta',
+      weights: 'pesos o códigos de barras', color: 'color del aro', label: '«Qué lleva la etiqueta»', other: 'fuente o estado de los datos' },
+    cambia: (partes) => `Cambia: ${partes.join(' · ')}.`,
+  },
+
+  // ---- Cargar fichas desde un .zip (solo dev, 25-12-2026) ----
+  cargar: {
+    titulo: 'Cargar fichas', filaD: 'Desde un .zip, sin copiarlas a mano',
+    d: 'Elige el archivo .zip con las fichas, sin descomprimirlo. Antes de cargarlas verás qué trae.',
+    elegir: 'Elegir el archivo .zip', otro: 'Elegir otro archivo', leyendo: 'Leyendo el archivo…',
+    malo: 'No se pudo abrir ese archivo. Elige el .zip con las fichas.',
+    sinFichas: 'Ese archivo no trae fichas de productos. Elige otro.',
+    trae: (archivo, n) => `${archivo} trae ${n === 1 ? '1 ficha' : `${n} fichas`}.`,
+    malas: (n) => (n === 1 ? 'Un archivo no se puede usar y no se carga.' : `${n} archivos no se pueden usar y no se cargan.`),
+    motivo: { json: 'no se puede leer', record: 'no es la ficha de un producto', repeated: 'su producto viene repetido', label: 'la app no puede armar su etiqueta' },
+    otros: (n) => (n === 1 ? 'Trae además un archivo que no es una ficha: no se carga.' : `Trae además ${n} archivos que no son fichas: no se cargan.`),
+    grupo: { sinDatos: 'Aquí están sin datos', distintos: 'Aquí son distintos', nuevos: 'Aquí no están' },
+    otroNombre: (n) => `Aquí se llama «${n}».`, sinDatosArchivo: 'En el archivo no tiene datos.',
+    editado: 'Aquí le escribiste o leíste datos: si lo cargas, se reemplazan.',
+    seVacia: 'En el archivo viene sin datos: si lo cargas, se pierden los de aquí.',
+    cargar: (n) => (n ? `Cargar ${n === 1 ? '1 ficha' : `${n} fichas`}` : 'Elige qué cargar'), cargando: 'Cargando…',
+    cargadas: (n) => (n === 1 ? 'Se cargó 1 ficha.' : `Se cargaron ${n} fichas.`),
+    iguales: (n) => (n === 1 ? '1 producto ya está igual aquí.' : `${n} productos ya están iguales aquí.`),
+    listo: 'Todo lo del archivo ya está aquí. Revísalo en Productos antes de enviarlo.',
+  },
+
   // ---- Envíos de la app dev a la de la empresa (24-12-2026) ----
   envios: {
     // En la app de la empresa, al llegar
     llegaron: (productos, logos) => [productos.length > 0 && (productos.length === 1 ? `Llegaron los datos de ${productos[0]}.` : `Llegaron los datos de ${productos.length} productos.`),
       logos > 0 && (logos === 1 ? 'Hay un logo nuevo en Ajustes.' : `Hay ${logos} logos nuevos en Ajustes.`)].filter(Boolean).join(' '),
     // En la app dev
-    get titulo() { return `Enviar a ${M.marca}`; }, filaD: 'Productos y logos, sin copiar archivos',
-    get d() { return `Lo que elijas llega solo cuando abran la app de ${M.marca}. Allá se conservan sus pesos, códigos de barras, colores del aro y lo elegido en «Qué lleva la etiqueta».`; },
+    titulo: 'Enviar a producción', filaD: 'Productos y logos, sin copiar archivos',
+    d: 'Lo que elijas llega solo cuando abran la app de producción. Allá se conservan sus pesos, códigos de barras, colores del aro y lo elegido en «Qué lleva la etiqueta».',
     preguntando: 'Viendo qué hay allá…',
     abierta: (quien, cuando) => `Esto es lo que había allá el ${cuando}${quien ? ` (${quien})` : ''}.`,
-    get sinSaber() { return `Todavía no se sabe qué hay allá: la app de ${M.marca} lo avisa sola cuando la abren, desde la versión 0.12. Puedes enviar igual: solo se completan los que allá estén sin datos y se llamen igual.`; },
+    sinSaber: 'Todavía no se sabe qué hay allá: la app de producción lo avisa sola cuando la abren, desde la versión 0.12. Puedes enviar igual: solo se completan los que allá estén sin datos y se llamen igual.',
     grupo: { sinDatos: 'Allá están sin datos', sinSaber: 'Productos', distintos: 'Allá son distintos', nuevos: 'Allá no están', logos: 'Logos' },
-    parte: { name: 'nombre', texts: 'descripción o destacado', composition: 'ingredientes, alérgenos u origen', nutrition: 'tabla nutricional', recipe: 'receta',
-      other: 'fuente o estado de los datos' },
-    cambia: (partes) => `Cambia: ${partes.join(' · ')}.`, otroNombre: (n) => `Allá se llama «${n}».`, sinDatosAqui: 'Aquí no tiene datos.',
+    otroNombre: (n) => `Allá se llama «${n}».`, sinDatosAqui: 'Aquí no tiene datos.',
     editado: 'Aquí le escribiste o leíste datos: revisa que no sea una prueba.',
     editadoAlla: 'Allá le escribieron o leyeron datos: si lo envías, se reemplazan.',
     conMezcla: 'Va porque lo lleva una mezcla elegida.',
-    marcar: 'Marcar todos', desmarcar: 'Desmarcar todos',
     enviar: (n) => (n ? `Enviar ${n}` : 'Elige qué enviar'), enviando: (i, n) => `Enviando ${i} de ${n}…`,
     enviados: (n) => (n === 1 ? 'Quedó en camino.' : `${n} quedaron en camino.`),
     noSePudo: (n) => `No se pudo enviar todo${n ? `: ${n === 1 ? '1 quedó' : `${n} quedaron`} en camino` : ''}. Revisa la conexión e inténtalo de nuevo.`,
-    enCamino: (n) => `En camino (${n})`, get enCaminoD() { return `Se guardan solos la próxima vez que abran la app de ${M.marca}.`; },
+    enCamino: (n) => `En camino (${n})`, enCaminoD: 'Se guardan solos la próxima vez que abran la app de producción.',
     cancelar: 'Cancelar', cancelarAria: (n) => `Cancelar el envío de ${n}`, cancelarTodos: 'Cancelar todos',
     cancelado: 'Envío cancelado.', noSeCancelo: 'No se pudo cancelar. Revisa la conexión e inténtalo de nuevo.',
     iguales: (n) => (n === 1 ? '1 producto está igual en las dos copias.' : `${n} productos están iguales en las dos copias.`),
@@ -571,6 +597,7 @@ export const T = {
     get empresa() { return `Datos de ${M.marca}`; }, empresaD: 'Envasador, resolución sanitaria y redes',
     movidos: 'Códigos de barras y Colores del aro ahora están en Productos.',
     irProductos: 'Ir a Productos', cerrarAviso: 'Cerrar el aviso',
+    soloEn: (app) => `Solo en ${app}`,   // lo que la app de la empresa no tiene
     impresora: 'Impresora',
     impresoraD: (tel, listo) => [M.marcaImpresora ?? 'Marca sin elegir', tel ? (listo ? 'teléfono preparado' : 'teléfono sin preparar') : M.impresora].join(' · '),
     respaldo: 'Respaldo', respaldoD: (c) => `OneDrive, carpeta ${c}`,

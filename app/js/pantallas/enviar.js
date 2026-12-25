@@ -1,4 +1,4 @@
-// «Enviar a <marca>» (24-12-2026): solo en la app dev (y en la local), desde Productos. Compara lo que hay aquí con lo que
+// «Enviar a producción» (24-12-2026): solo en la app dev (y en la local), desde Ajustes. Compara lo que hay aquí con lo que
 // publicó la app de la empresa y deja en camino lo elegido (envios.js). Vienen marcados los que allá solo suman, salvo los
 // que se cambiaron en esta copia, que puede ser una prueba.
 import { html, useEffect, useState } from '../../vendor/preact-htm.js';
@@ -6,34 +6,16 @@ import { T } from '../../textos.js';
 import { Btn, Cab, Ico, Info, Nota, avisar, fecha, hora } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { comparar, conIngredientes, enviar, cancelarEnvios } from '../envios.js';
+import { GrupoCasillas, queCambia } from '../casillas.js';
 
 const E = T.envios;
 const GRUPOS = ['sinDatos', 'sinSaber', 'distintos', 'nuevos', 'logos'];
 const deEntrada = (f) => ['sinDatos', 'sinSaber', 'logos'].includes(f.grupo) && !f.otroNombre && !f.editado;
 
-/** Qué conviene saber de una fila antes de marcarla. */
-function detalles(f) {
-  // El nombre va aparte, y la fuente de los datos cambia casi siempre junto con ellos: se dice solo si no hay nada más
-  const datos = f.cambios.filter((c) => c !== 'name');
-  const partes = datos.length > 1 ? datos.filter((c) => c !== 'other') : datos;
-  return [f.otroNombre && E.otroNombre(f.otroNombre), f.sinDatos && E.sinDatosAqui,
-    partes.length > 0 && (f.grupo === 'distintos' || f.sinDatos) && E.cambia(partes.map((c) => E.parte[c]))].filter(Boolean);
-}
-
-function Grupo({ grupo, filas, elegidas, van, onElegir }) {
-  if (!filas.length) return null;
-  const todas = filas.every((f) => elegidas.has(f.ruta));
-  const poner = (rutas, si) => { const s = new Set(elegidas); for (const r of rutas) if (si) s.add(r); else s.delete(r); onElegir(s); };
-  return html`<section class="grupo"><div class="elegidas"><h2>${E.grupo[grupo]} (${filas.length})</h2>
-      ${filas.length > 1 && html`<${Btn} tipo="texto" onClick=${() => poner(filas.map((f) => f.ruta), !todas)}>${todas ? E.desmarcar : E.marcar}<//>`}</div>
-    <div class="tarjeta lista">${filas.map((f) => {
-      const conMezcla = van.has(f.ruta) && !elegidas.has(f.ruta);
-      return html`<label class="opcion" key=${f.ruta}><input type="checkbox" checked=${van.has(f.ruta)} disabled=${conMezcla} onChange=${(e) => poner([f.ruta], e.target.checked)} />
-        <span class="tx"><span class="n">${f.nombre}</span>${detalles(f).map((d) => html`<span class="d">${d}</span>`)}
-          ${conMezcla && html`<span class="d">${E.conMezcla}</span>`}
-          ${[f.editado && E.editado, f.editadoAlla && E.editadoAlla].filter(Boolean).map((x) => html`<span class="d ojo"><${Ico} n="excl" />${x}</span>`)}</span></label>`;
-    })}</div></section>`;
-}
+/** La fila con lo que conviene saber antes de marcarla. */
+const conDetalles = (f) => ({ ...f,
+  detalles: [f.otroNombre && E.otroNombre(f.otroNombre), f.sinDatos && E.sinDatosAqui, (f.grupo === 'distintos' || f.sinDatos) && queCambia(f.cambios)].filter(Boolean),
+  ojo: [f.editado && E.editado, f.editadoAlla && E.editadoAlla].filter(Boolean) });
 
 function EnCamino({ envios, onCancelar }) {
   if (!envios.length) return null;
@@ -72,8 +54,8 @@ export function Enviar() {
     setR((x) => ({ ...x, envios: x.envios.filter((e) => !rutas.includes(e.ruta)) }));
     avisar(E.cancelado);
   };
-  return html`<${Pantalla} sec="productos" titulo=${E.titulo}
-    cab=${html`<${Cab} volver="/productos" etiquetaVolver="Volver a Productos" donde=${T.productos.titulo} />`}
+  return html`<${Pantalla} sec="ajustes" titulo=${E.titulo}
+    cab=${html`<${Cab} volver="/ajustes" etiquetaVolver="Volver a Ajustes" donde=${T.ajustes.titulo} />`}
     fijo=${filas.length > 0 && html`<${Btn} deshabilitado=${!lista.length || avance} onClick=${mandar}>${avance ? E.enviando(avance.va, avance.de) : E.enviar(lista.length)}<//>`}>
     <p>${E.d}</p>
     ${!r && html`<p role="status">${E.preguntando}</p>`}
@@ -81,7 +63,8 @@ export function Enviar() {
     ${r?.disponible === false && html`<${Nota}>${E.sinEspacio}<//>`}
     ${r?.disponible && (r.alla ? html`<p class="chico">${E.abierta(r.alla.abierta, `${fecha(r.alla.fecha)}, ${hora(r.alla.fecha)}`)}</p>` : html`<${Info}>${E.sinSaber}<//>`)}
     <${EnCamino} envios=${enCamino} onCancelar=${cancelar} />
-    ${GRUPOS.map((g) => html`<${Grupo} key=${g} grupo=${g} filas=${filas.filter((f) => f.grupo === g)} elegidas=${elegidas} van=${van} onElegir=${setElegidas} />`)}
+    ${GRUPOS.map((g) => html`<${GrupoCasillas} key=${g} titulo=${E.grupo[g]} filas=${filas.filter((f) => f.grupo === g).map(conDetalles)}
+      elegidas=${elegidas} van=${van} porQueVa=${E.conMezcla} onElegir=${setElegidas} />`)}
     ${r?.disponible && !filas.length && !enCamino.length && html`<p>${E.nada}</p>`}
     ${r?.iguales > 0 && html`<p class="chico">${E.iguales(r.iguales)}</p>`}
   <//>`;

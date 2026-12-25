@@ -1,6 +1,7 @@
 // Lee un .zip en el navegador o en Node (sin dependencias): para cargar la carpeta de datos de la empresa desde una
-// copia. Entiende archivos guardados sin comprimir (método 0) y comprimidos con deflate (método 8), que es lo que hacen
-// Windows, macOS, Android y el programa zip. Usa DecompressionStream('deflate-raw').
+// copia y, en la app dev, fichas de productos (app/js/cargar-fichas.js). Entiende archivos guardados sin comprimir
+// (método 0) y comprimidos con deflate (método 8), que es lo que hacen Windows, macOS, Android y el programa zip. Usa
+// DecompressionStream('deflate-raw').
 
 const MIME = {
   json: 'application/json', pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
@@ -44,13 +45,17 @@ export async function readZip(data) {
   return out;
 }
 
+/** Sin lo que agrega el sistema al comprimir (__MACOSX, .DS_Store, ocultos, Thumbs.db). */
+export const withoutSystemFiles = (files) =>
+  files.filter((f) => !f.name.split('/').some((s) => s.startsWith('.') || s === '__MACOSX') && !/Thumbs\.db$/i.test(f.name));
+
 /**
  * De los archivos de un zip a los de la carpeta de datos: [{ ruta, contenido (texto o Blob) }].
- * Quita una carpeta de arriba si todo viene dentro de ella y descarta lo del sistema (__MACOSX, .DS_Store, ocultos).
+ * Quita una carpeta de arriba si todo viene dentro de ella y descarta lo del sistema.
  * Error si no trae company.json.
  */
 export function dataFolderFiles(files) {
-  let list = files.filter((f) => !f.name.split('/').some((s) => s.startsWith('.') || s === '__MACOSX') && !/Thumbs\.db$/i.test(f.name));
+  let list = withoutSystemFiles(files);
   if (!list.some((f) => f.name === 'company.json')) {
     const tops = new Set(list.map((f) => f.name.split('/')[0]));
     const top = [...tops][0];

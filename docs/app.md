@@ -108,17 +108,27 @@ App web instalable (PWA) para registrar productos, leer las fotos del proveedor 
   completen» además anota el pedido en el servidor (Cloudflare KV, enlace `PEDIDOS`, el mismo espacio en las dos copias);
   la app dev (y la local) lo pregunta al abrir y muestra «Pedidos de <marca> (N)» en Imprimir, con «Resuelto». Producción
   no muestra nada. Sin el enlace no se anota nada (el pedido sigue en `pedidos/` de OneDrive).
-- **Enviar a la empresa (solo dev, 24-12-2026, 0.12.0-beta.2; `app/js/envios.js`, `app/js/pantallas/enviar.js`,
-  `worker/envios.js`, `src/product-transfer.js`):** en Productos de la app dev (y de la local), «Enviar a <marca>» deja en
-  camino los productos y los logos de `marca/descargas/` que se elijan (Cloudflare KV, el mismo enlace `PEDIDOS`). La app de
-  producción los recoge sola al abrirse, al volver a ella y cada 5 minutos (con su carpeta sincronizada y solo en las listas
-  de Imprimir, Productos y Ajustes, nunca mientras se revisa o se escribe algo): los guarda, los saca del servidor, da por
-  resuelto el pedido de ese producto y avisa «Llegaron los datos de…». También publica un resumen de lo que tiene (nombre, si
-  está sin datos y una huella de sus datos), con el que la app dev muestra qué falta allá, qué es distinto y qué cambia.
-  **Nada de lo que la empresa cambió se pierde:** un producto se guarda solo si allá sigue como lo vio quien lo mandó (si lo
-  cambiaron mientras tanto, no se toca y vuelve a salir en la lista de dev) y siempre conserva sus pesos, códigos, color del
-  aro, lo elegido en «Qué lleva la etiqueta» y su última impresión. Hasta el primer resumen (con la v0.11 no hay), lo
-  enviado espera y solo completa productos sin datos que se llamen igual. Las fotos del proveedor no viajan.
+- **Cargar fichas (solo dev, 25-12-2026, 0.13.0-beta.1; `app/js/cargar-fichas.js`, `app/js/pantallas/cargar.js`,
+  `src/product-transfer.js`):** en Ajustes de la app dev (y de la local), «Cargar fichas» abre un .zip con fichas de
+  productos, sin descomprimirlo ni copiarlas a mano a OneDrive: toma las de su carpeta `products/` o, si no la tiene, todos
+  sus .json. Antes de guardar muestra las que aquí están sin datos, las distintas (y qué cambia) y las que no están; las
+  iguales solo se cuentan. Viene todo marcado, salvo un producto al que aquí le escribieron o leyeron datos y uno que en el
+  archivo viene sin datos y aquí los tiene. **El archivo manda,** también en pesos, códigos y color del aro; lo que no dice
+  de eso, de «Qué lleva la etiqueta» o de la última impresión queda como está aquí. Un archivo que no es una ficha, que
+  viene repetido o cuya etiqueta la app no puede armar no se carga, y se dice cuál y por qué. Lo cargado se puede deshacer y
+  sube solo a OneDrive; después se ofrece «Enviar a producción».
+- **Enviar a producción (solo dev, 24-12-2026, 0.12.0-beta.2; `app/js/envios.js`, `app/js/pantallas/enviar.js`,
+  `worker/envios.js`, `src/product-transfer.js`):** en Ajustes de la app dev (y de la local; hasta la 0.12, en Productos y con
+  el nombre «Enviar a <marca>»), deja en camino los productos y los logos de `marca/descargas/` que se elijan (Cloudflare
+  KV, el mismo enlace `PEDIDOS`). La app de producción los recoge sola al abrirse, al volver a ella y cada 5 minutos (con su
+  carpeta sincronizada y solo en las listas de Imprimir, Productos y Ajustes, nunca mientras se revisa o se escribe algo):
+  los guarda, los saca del servidor, da por resuelto el pedido de ese producto y avisa «Llegaron los datos de…». También
+  publica un resumen de lo que tiene (nombre, si está sin datos y una huella de sus datos), con el que la app dev muestra
+  qué falta allá, qué es distinto y qué cambia. **Nada de lo que la empresa cambió se pierde:** un producto se guarda solo si
+  allá sigue como lo vio quien lo mandó (si lo cambiaron mientras tanto, no se toca y vuelve a salir en la lista de dev) y
+  siempre conserva sus pesos, códigos, color del aro, lo elegido en «Qué lleva la etiqueta» y su última impresión. Hasta el
+  primer resumen (con la v0.11 no hay), lo enviado espera y solo completa productos sin datos que se llamen igual. Las fotos
+  del proveedor no viajan.
 - **Infusiones y especias sin tabla (18-12-2026, RSA art. 115 b ii):** en Datos del producto y en «Qué lleva la etiqueta»,
   «Tabla nutricional»: «Lleva tabla», «Infusión» o «Especia» (`nutrition_exempt`). Sin otros ingredientes la etiqueta va
   sin tabla; con la tabla del proveedor va igual (voluntaria) y se puede quitar. Una infusión pide su «Preparación». La
@@ -228,7 +238,7 @@ de salida `dist`, rama `main` (dev) o `produccion`. Variables de entorno del pro
 gratis: 10 minutos al día). Variables: `MS_CLIENT_ID`, `CUENTAS` (correos de las cuentas permitidas, separados por
 coma), `ORIGENES` (dirección de la app, p. ej. `https://xxx.pages.dev`); secretos: `GEMINI_API_KEY` y, opcional,
 `USDA_API_KEY` (gratis, https://fdc.nal.usda.gov/api-key-signup; sin ella solo se rellena desde la biblioteca).
-Enlace opcional `PEDIDOS` (Cloudflare KV, un solo espacio para las dos copias; también para «Enviar a la empresa»): se crea una vez en el panel y su
+Enlace opcional `PEDIDOS` (Cloudflare KV, un solo espacio para las dos copias; también para «Enviar a producción»): se crea una vez en el panel y su
 identificador va en `worker/wrangler.toml` (arriba y en `[env.produccion]`); no es secreto.
 **`keep_names = false` en `worker/wrangler.toml` es necesario:** la plantilla viaja como texto a la página del navegador y
 wrangler le agregaba llamadas que ahí no existen (test/worker-bundle.test.js lo revisa). Los errores quedan en los

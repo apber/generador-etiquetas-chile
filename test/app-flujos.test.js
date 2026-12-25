@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { makeZip } from '../lectura/zip.js';
 
 const raiz = fileURLToPath(new URL('..', import.meta.url));
 const PORT = 8911;
@@ -750,7 +751,7 @@ test('ninguna pantalla lleva el destello celeste con que Chrome de Android marca
   const { ctx, pg, ir, errores } = await abrir();
   await ponerMarca(pg, [['marca/assets.json'], ['marca/logo.png', 100], ['marca/descargas/redes.png', 1080]]);
   const ficha = '/productos/mani-tostado';
-  for (const r of ['/imprimir', '/productos', ficha, `${ficha}/datos`, `${ficha}/lleva`, '/colores', '/codigos', '/nuevo', '/ajustes', '/ajustes/impresora', '/logo/ajustes']) {
+  for (const r of ['/imprimir', '/productos', ficha, `${ficha}/datos`, `${ficha}/lleva`, '/colores', '/codigos', '/nuevo', '/ajustes', '/ajustes/impresora', '/logo/ajustes', '/cargar', '/enviar']) {
     await ir(r);
     await pg.waitForTimeout(200);
     const [tocables, conDestello] = await pg.evaluate(() => {
@@ -888,7 +889,7 @@ test('enviar a la empresa: la app dev manda y la de producción lo guarda sola, 
     await boton(new RegExp(`^Enviar ${n}$`)).click();
     await dev.pg.getByText(n === 1 ? 'Quedó en camino.' : `${n} quedaron en camino.`).waitFor();
   };
-  const verEnviar = async () => { await dev.ir('/productos'); await boton(/^Enviar a Frutos Demo/).click(); await dev.pg.getByRole('heading', { name: 'Enviar a Frutos Demo' }).waitFor(); };
+  const verEnviar = async () => { await dev.ir('/ajustes'); await boton(/^Enviar a producción/).click(); await dev.pg.getByRole('heading', { name: 'Enviar a producción' }).waitFor(); };
 
   // 1. La app de la empresa todavía no dice qué tiene (con la v0.11 no lo hace): se puede enviar igual, y allá solo se completa
   //    lo que está sin datos
@@ -911,10 +912,14 @@ test('enviar a la empresa: la app dev manda y la de producción lo guarda sola, 
   assert.equal((await ficha(empresa.pg, 'mani-tostado')).product_name, 'Maní de la casa');
   assert.equal((await ficha(empresa.pg, 'fantasia')).status, 'active');
   assert.equal(await ficha(empresa.pg, 'uvas'), undefined);
-  await empresa.ir('/productos');
-  assert.equal(await empresa.pg.getByRole('button', { name: /^Enviar a/ }).count(), 0);   // en producción no está
-  await empresa.ir('/enviar');
-  await empresa.pg.getByRole('heading', { name: 'Imprimir etiquetas' }).waitFor();
+  // En producción no están «Cargar fichas» ni «Enviar a producción», tampoco por su dirección
+  await empresa.ir('/ajustes');
+  await empresa.pg.getByRole('heading', { name: 'Ajustes' }).waitFor();
+  assert.equal(await empresa.pg.getByRole('button', { name: /^(Enviar a|Cargar)/ }).count(), 0);
+  for (const r of ['/enviar', '/cargar']) {
+    await empresa.ir(r);
+    await empresa.pg.getByRole('heading', { name: 'Imprimir etiquetas' }).waitFor();
+  }
   await empresa.ir('/imprimir');
 
   // 2. Ahora se sabe qué hay allá. Con un logo, dos cambios y una mezcla que usa el producto nuevo
@@ -1039,4 +1044,117 @@ test('envíos con problemas: sin respuesta, un envío que falla, sin espacio en 
   assert.deepEqual([...dev.errores, ...empresa.errores], []);
   await dev.ctx.close();
   await empresa.ctx.close();
+});
+
+// ---- 25-12-2026 (decisiones-3 (80)) ----
+/** Un .zip para elegirlo en la app. archivos: { ruta: objeto o texto }. */
+const zipCon = (archivos, name = 'Fichas.zip') => ({ name, mimeType: 'application/zip',
+  buffer: Buffer.from(makeZip(Object.entries(archivos).map(([ruta, x]) => ({ name: ruta, data: typeof x === 'string' ? x : JSON.stringify(x) })))) });
+const elegirArchivo = (pg, archivo) => pg.locator('input[type=file]').setInputFiles(archivo);
+
+test('cargar fichas: muestra qué trae el .zip antes de guardar, no pisa lo escrito aquí y se puede deshacer', { skip, timeout: 60_000 }, async () => {
+  const conDatos = (p, x) => ({ ...structuredClone(p), ...x });
+  let mani;
+  const { ctx, pg, ir, errores } = await abrir({ entorno: 'dev', cambiar: (l) => {
+    mani = l.find((p) => p.id === 'mani-tostado');
+    // Aquí el maní ya se imprimió, a la quinoa le leyeron datos y el té tiene los suyos
+    return [...l.filter((p) => p !== mani && p.id !== 'fantasia'), conDatos(mani, { last_print: { net_weight_g: 100, variant: {} } }),
+      conDatos(mani, { id: 'quinoa', product_name: 'Quinoa', reading: { id: 'prueba', date: '2026-12-24' } }), conDatos(mani, { id: 'fantasia', product_name: 'Té de fantasía' })];
+  } });
+  const fila = (nombre) => pg.locator('.opcion', { hasText: nombre });
+  const casilla = (nombre) => fila(nombre).getByRole('checkbox');
+  const grupo = (titulo) => pg.locator('section.grupo', { hasText: titulo });
+  const boton = (n) => pg.getByRole('button', { name: n });
+  const deArchivo = { ...mani, ring_color: '#3B6EA5', presentations: [{ net_weight_g: 50, container: 'small_pouch', barcode: null, barcode_source: null }, ...mani.presentations],
+    composition: { ...mani.composition, country_of_origin: 'Perú' } };
+  const chia = conDatos(mani, { id: 'chia', product_name: 'Chía', description: ['CHÍA'] });
+  const archivos = {
+    'products/chia.json': chia,
+    'products/chia (1).json': chia,                       // repetida
+    'products/mani-tostado.json': deArchivo,
+    'products/uvas.json': conDatos(mani, { id: 'uvas', product_name: 'Uvas nuevas' }),
+    'products/quinoa.json': conDatos(mani, { id: 'quinoa', product_name: 'Quinoa real' }),
+    'products/fantasia.json': { format_version: 1, id: 'fantasia', type: 'simple', status: 'pending', product_name: 'Té de fantasía', description: ['TÉ'], presentations: mani.presentations },
+    'products/pistachos-salados.json': await ficha(pg, 'pistachos-salados'),   // igual a la de aquí
+    'products/rota.json': '{', 'products/otra.json': { id: 'otra' },
+    'products/imposible.json': conDatos(mani, { id: 'imposible', product_name: 'Imposible', composition: { ...mani.composition, ingredients: 5 } }),
+    'company.json': { brand: 'Otra empresa' }, 'marca/assets.json': {}, '__MACOSX/products/._chia.json': 'x',
+  };
+
+  // Solo en Ajustes, y solo en esta copia
+  await ir('/productos');
+  await pg.getByRole('heading', { name: 'Productos' }).waitFor();
+  assert.equal(await boton(/^(Cargar fichas|Enviar a)/).count(), 0);
+  await ir('/ajustes');
+  await pg.getByRole('heading', { name: 'Solo en Etiquetas' }).waitFor();
+  await boton(/^Cargar fichas/).click();
+  await pg.getByRole('heading', { name: 'Cargar fichas' }).waitFor();
+  await elegirArchivo(pg, zipCon(archivos));
+  await pg.getByText('Fichas.zip trae 6 fichas.').waitFor();
+  await pg.getByText('4 archivos no se pueden usar y no se cargan.').waitFor();
+  await pg.getByText('Ver el detalle').click();
+  assert.match(await pg.locator('.detalle p').innerText(), /^chia \(1\)\.json: su producto viene repetido · rota\.json: no se puede leer · otra\.json: no es la ficha de un producto · imposible\.json: la app no puede armar su etiqueta \(.+\)$/);
+  await pg.getByText('Trae además 2 archivos que no son fichas: no se cargan.').waitFor();
+  await pg.getByText('1 producto ya está igual aquí.').waitFor();
+
+  await grupo('Aquí están sin datos (1)').getByText('Chía').waitFor();
+  await grupo('Aquí no están (1)').getByText('Uvas nuevas').waitFor();
+  await grupo('Aquí son distintos (3)').waitFor();
+  await fila('Maní tostado').getByText('Cambia: ingredientes, alérgenos u origen · pesos o códigos de barras · color del aro.').waitFor();
+  await fila('Quinoa real').getByText('Aquí se llama «Quinoa».').waitFor();
+  await fila('Quinoa real').getByText('Aquí le escribiste o leíste datos: si lo cargas, se reemplazan.').waitFor();
+  await fila('Té de fantasía').getByText('En el archivo viene sin datos: si lo cargas, se pierden los de aquí.').waitFor();
+  const marcas = async () => Object.fromEntries(await Promise.all(['Chía', 'Maní tostado', 'Uvas nuevas', 'Quinoa real', 'Té de fantasía'].map(async (n) => [n, await casilla(n).isChecked()])));
+  assert.deepEqual(await marcas(), { Chía: true, 'Maní tostado': true, 'Uvas nuevas': true, 'Quinoa real': false, 'Té de fantasía': false });
+  // Ver qué trae no guarda nada
+  assert.deepEqual([(await ficha(pg, 'chia')).status, await ficha(pg, 'uvas')], ['pending', undefined]);
+
+  await boton('Cargar 3 fichas').dblclick();   // dos toques seguidos: se carga una vez
+  await pg.getByText('Se cargaron 3 fichas.').waitFor();
+  const aqui = await ficha(pg, 'mani-tostado');
+  assert.deepEqual([aqui.composition.country_of_origin, aqui.ring_color, aqui.presentations.length, aqui.last_print], ['Perú', '#3B6EA5', mani.presentations.length + 1, { net_weight_g: 100, variant: {} }]);
+  assert.deepEqual([(await ficha(pg, 'chia')).status, (await ficha(pg, 'uvas')).product_name, (await ficha(pg, 'quinoa')).product_name], ['active', 'Uvas nuevas', 'Quinoa']);
+  const pendiente = (id) => pg.evaluate(async (i) => { const { bd } = await import('/app/js/datos/bd.js'); return (await bd.leer(`f:products/${i}.json`))?.pendiente; }, id);
+  assert.deepEqual([await pendiente('uvas'), await pendiente('mani-tostado'), await pendiente('quinoa')], [true, true, false]);   // solo lo cargado sube a OneDrive
+  assert.equal((await pg.evaluate(() => window.__etiquetas.estado.company)).brand, 'Frutos Demo');
+  await pg.getByText('4 productos ya están iguales aquí.').waitFor();
+  assert.equal(await boton('Elige qué cargar').getAttribute('aria-disabled'), 'true');
+
+  await boton('Deshacer').click();
+  await grupo('Aquí no están (1)').waitFor();
+  assert.deepEqual([(await ficha(pg, 'chia')).status, await ficha(pg, 'uvas'), (await ficha(pg, 'mani-tostado')).composition.country_of_origin], ['pending', undefined, mani.composition.country_of_origin]);
+
+  // Todo cargado: lo que sigue es enviarlo a producción
+  await casilla('Quinoa real').check();
+  await casilla('Té de fantasía').check();
+  await boton('Cargar 5 fichas').click();
+  await pg.getByText('Todo lo del archivo ya está aquí. Revísalo en Productos antes de enviarlo.').waitFor();
+  assert.deepEqual([(await ficha(pg, 'quinoa')).reading, (await ficha(pg, 'fantasia')).status], [undefined, 'pending']);
+  await boton('Enviar a producción').click();
+  await pg.getByRole('heading', { name: 'Enviar a producción' }).waitFor();
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});
+
+test('cargar fichas: un archivo que no sirve lo dice y deja elegir otro; las fichas pueden venir sueltas en el .zip', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir({ entorno: 'dev' });
+  const alerta = pg.getByRole('alert');
+  await ir('/cargar');
+  await elegirArchivo(pg, { name: 'foto.zip', mimeType: 'application/zip', buffer: Buffer.from('no soy un zip') });
+  await alerta.getByText('No se pudo abrir ese archivo. Elige el .zip con las fichas.').waitFor();
+  await elegirArchivo(pg, zipCon({ 'marca/logo.png': 'x' }));
+  await alerta.getByText('Ese archivo no trae fichas de productos. Elige otro.').waitFor();
+  const mani = await ficha(pg, 'mani-tostado');
+  await elegirArchivo(pg, zipCon({ 'Fichas/uvas.json': { ...mani, id: 'uvas', product_name: 'Uvas nuevas' } }, 'Fichas de prueba.zip'));
+  await pg.getByText('Fichas de prueba.zip trae 1 ficha.').waitFor();
+  assert.equal(await alerta.count(), 0);
+  await pg.getByRole('button', { name: 'Cargar 1 ficha' }).click();
+  await pg.getByText('Se cargó 1 ficha.').waitFor();
+  // Con otro archivo se parte de nuevo: vienen marcadas las suyas
+  await elegirArchivo(pg, zipCon({ 'chia.json': { ...mani, id: 'chia', product_name: 'Chía' }, 'mala.json': '[]' }));
+  await pg.getByText('Un archivo no se puede usar y no se carga.').waitFor();
+  await pg.getByRole('button', { name: 'Cargar 1 ficha' }).waitFor();
+  assert.deepEqual([await pg.getByRole('checkbox').count(), await pg.getByRole('checkbox', { checked: true }).count()], [1, 1]);
+  assert.deepEqual(errores, []);
+  await ctx.close();
 });

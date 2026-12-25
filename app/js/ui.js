@@ -34,6 +34,14 @@ export function Btn({ tipo = 'primario', ico, children, onClick, deshabilitado, 
     ${ico && html`<${Ico} n=${ico} />`}${children}</button>`;
 }
 
+/** Botón que abre el selector de archivos para elegir un .zip. onArchivo: recibe el archivo (File). */
+export function BtnZip({ onArchivo, children, ...resto }) {
+  const entrada = useRef(null);
+  return html`<input ref=${entrada} type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden
+      onChange=${(e) => { const [archivo] = e.target.files; e.target.value = ''; if (archivo) onArchivo(archivo); }} />
+    <${Btn} ...${resto} onClick=${() => entrada.current.click()}>${children}<//>`;
+}
+
 /** Fila de una lista que lleva a otra pantalla. */
 export function Fila({ n, d, marca, onClick, primera }) {
   return html`<button type="button" class=${`fila${primera ? ' primera' : ''}`} onClick=${onClick}>

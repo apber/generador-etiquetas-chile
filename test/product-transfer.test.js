@@ -1,9 +1,9 @@
 // Records sent from the test copy of the app to the company's (src/product-transfer.js, worker/envios.js; 24-12-2026):
-// what differs, what is replaced and what the company keeps. Made-up data.
+// what differs, what is replaced and what the company keeps. And from a .zip to the test copy (25-12-2026). Made-up data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { fingerprint, fingerprintText, differingParts, isEmptyRecord, editedInApp, recordToSend, receiveRecord } from '../src/product-transfer.js';
+import { fingerprint, fingerprintText, differingParts, isEmptyRecord, editedInApp, recordToSend, receiveRecord, recordsIn, loadRecord, changedParts } from '../src/product-transfer.js';
 import { workingRecord } from '../src/working-record.js';
 import { atenderEnvio } from '../worker/envios.js';
 import { KvEnMemoria } from '../worker/pedidos.js';
@@ -63,6 +63,44 @@ test('receiving a new product: it does not repeat a barcode or a ring color of a
   const next = receiveRecord(null, sent, { products: [other], freeColor: '#9CCC65' });
   assert.deepEqual([next.ring_color, next.presentations], ['#9CCC65', [{ ...sent.presentations[0], barcode: null, barcode_source: null }]]);
   assert.deepEqual(receiveRecord(null, sent, { products: [demo('pistachos-salados')], freeColor: '#9CCC65' }), sent);
+});
+
+test('records in a .zip: its products folder or, without one, every .json; what cannot be used is told apart', () => {
+  const file = (name, x) => ({ name, bytes: new TextEncoder().encode(typeof x === 'string' ? x : JSON.stringify(x)) });
+  const [peanut, raisins] = [demo('mani-tostado'), demo('pasas-con-aceite')];
+  const folder = recordsIn([file('Data/company.json', { brand: 'x' }), file('Data/products/a.json', peanut), file('Data/products/old/b.json', raisins), file('Data/etiquetas/x.pdf', 'x')]);
+  assert.deepEqual(folder, { records: [peanut], bad: [], others: 3 });
+  const loose = recordsIn([file('x.json', `\uFEFF${JSON.stringify(peanut)}`), file('y.JSON', raisins), file('z.json', peanut), file('company.json', { brand: 'x' }), file('w.json', '{'), file('leeme.txt', 'x')]);
+  assert.deepEqual(loose.records.map((p) => p.id), ['mani-tostado', 'pasas-con-aceite']);
+  assert.deepEqual([loose.bad, loose.others], [[{ name: 'z.json', why: 'repeated' }, { name: 'company.json', why: 'record' }, { name: 'w.json', why: 'json' }], 1]);
+
+  const wrong = [null, [], 5, { ...peanut, id: '../company' }, { ...peanut, id: 'Mani' }, { ...peanut, product_name: ' ' }, { ...peanut, type: 'x' }, { ...peanut, status: undefined },
+    { ...peanut, presentations: [] }, { ...peanut, presentations: [{ net_weight_g: 'x' }] }];
+  for (const p of wrong) assert.deepEqual(recordsIn([file('p.json', p)]).bad, [{ name: 'p.json', why: 'record' }], JSON.stringify(p)?.slice(0, 60));
+});
+
+test('loading from a file: the file wins, also in weights and color; what it does not say stays', () => {
+  const file = demo('mani-tostado');
+  const mine = { ...structuredClone(file), ring_color: '#3B6EA5', presentations: [{ net_weight_g: 250, container: 'kraft_pouch', barcode: null, barcode_source: null }],
+    label_parts: { follow_us: false }, last_print: { net_weight_g: 250, variant: {} }, reading: { id: 'r1', date: '2026-12-01' } };
+  const next = loadRecord(mine, file);
+  assert.deepEqual(next, { ...file, label_parts: mine.label_parts, last_print: mine.last_print });
+  assert.deepEqual(changedParts(mine, next), ['weights', 'color']);
+  assert.deepEqual(loadRecord(null, file), file);
+  // Loaded, it is no longer different; nor by how it is written, how it was read or its last print
+  assert.deepEqual(changedParts(next, loadRecord(next, file)), []);
+  assert.deepEqual(changedParts({ ...file, ring_color: file.ring_color.toLowerCase(), reading: { id: 'r1' }, last_print: { net_weight_g: 1 }, field_states: { ingredients: 'confirmed' } }, file), []);
+
+  const change = (x) => changedParts(file, loadRecord(file, { ...structuredClone(file), ...x }));
+  assert.deepEqual(change({ product_name: 'Maní' }), ['name']);
+  assert.deepEqual(change({ highlight: [] }), ['texts']);
+  assert.deepEqual(change({ label_parts: { highlight: false } }), ['label']);
+  assert.deepEqual(change({ nutrition_exempt: 'spice' }), ['nutrition']);
+  // A field this version does not know yet is not lost in silence
+  assert.deepEqual(change({ new_field: { a: 1 } }), ['other']);
+  // The ingredients the app put from the name of a herb are not a difference
+  const herb = { format_version: 1, id: 'manzanilla', type: 'simple', status: 'pending', product_name: 'Manzanilla', description: ['MANZANILLA'], presentations: file.presentations };
+  assert.deepEqual(changedParts(workingRecord(herb), loadRecord(workingRecord(herb), herb)), []);
 });
 
 test('server: a file waits until it is picked up; only records and logos; the summary says who published it', async () => {

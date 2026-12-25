@@ -5,7 +5,7 @@ import { Cab, Btn, Fila, Nota, Info, Ico, Opcion, ir, avisar, fecha, gramos, pl 
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarAjustes, guardarProducto } from '../datos/almacen.js';
 import { barcodeUsage, nextFreeBarcode } from '../../../src/barcodes.js';
-import { ENTORNO, conOneDrive } from '../config.js';
+import { ENTORNO, conOneDrive, esDev } from '../config.js';
 import { sinc, pendientes, sincronizar } from '../datos/onedrive.js';
 import { sesionGuardada, salir } from '../datos/sesion.js';
 import { esTelefono } from './imprimir.js';
@@ -34,6 +34,9 @@ export function Ajustes() {
       <${Fila} primera n=${T.ajustes.impresora} d=${T.ajustes.impresoraD(esTelefono(), telefonoListo())} onClick=${() => ir('/ajustes/impresora')} />
       ${estado.marca?.descargas.length > 0 && html`<${Fila} n=${T.logo.fila} d=${T.logo.filaD} onClick=${() => ir('/logo/ajustes')} />`}
     </div>
+    ${esDev() && html`<div class="grupo"><h2>${T.ajustes.soloEn(ENTORNO.nombre)}</h2><div class="tarjeta lista">
+      <${Fila} primera n=${T.cargar.titulo} d=${T.cargar.filaD} onClick=${() => ir('/cargar')} />
+      <${Fila} n=${T.envios.titulo} d=${T.envios.filaD} onClick=${() => ir('/enviar')} /></div></div>`}
     <div class="grupo"><h2 id="t-letra">${T.ajustes.letra}</h2>
       <div class="tarjeta lista" role="radiogroup" aria-labelledby="t-letra">
         ${[['1', T.ajustes.normal], ['1.15', T.ajustes.grande], ['1.3', T.ajustes.muyGrande]].map(([v, n]) => html`<${Opcion} key=${v} nombre="letra"

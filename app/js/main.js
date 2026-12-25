@@ -5,7 +5,7 @@ import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion, guar
 import { ENTORNO, conOneDrive, esDev } from './config.js';
 import { entrar, terminarEntrada, sesionGuardada } from './datos/sesion.js';
 import { iniciarSincronizacion, sincronizar, sincronizarLuego } from './datos/onedrive.js';
-import { Btn, ir, navegacion } from './ui.js';
+import { Btn, BtnZip, ir, navegacion } from './ui.js';
 import { readZip, dataFolderFiles } from '../../src/zip-read.js';
 import { seguirLecturas } from './lectura.js';
 import * as Imp from './pantallas/imprimir.js';
@@ -17,6 +17,7 @@ import * as Impr from './pantallas/impresora.js';
 import * as Int from './pantallas/internet.js';
 import * as Rec from './pantallas/receta.js';
 import { Logo } from './pantallas/logo.js';
+import { Cargar } from './pantallas/cargar.js';
 import { Enviar } from './pantallas/enviar.js';
 import { anotarRuta, desplazamientoDe } from './vuelta.js';
 import { iniciarRecogida } from './envios.js';
@@ -67,6 +68,7 @@ function pantalla(r) {
     return html`<${Aj.Codigo} num=${y} />`;
   }
   if (a === 'logo') return html`<${Logo} desde=${b} />`;
+  if (a === 'cargar' && esDev()) return html`<${Cargar} />`;
   if (a === 'enviar' && esDev()) return html`<${Enviar} />`;
   if (a === 'ajustes') {
     if (!b) return html`<${Aj.Ajustes} />`;
@@ -115,10 +117,8 @@ function Bienvenida({ error, trayendo }) {
   };
   // Carpeta de OneDrive vacía: cargar la copia de los datos (.zip). Se guarda aquí y se sube sola a OneDrive (que crea
   // la carpeta). Solo aparece con la carpeta vacía, así que no puede pisar datos.
-  const archivo = useRef(null);
   const [errZip, setErrZip] = useState(null);
   const cargarZip = async (f) => {
-    if (!f) return;
     setOcupado(true); setErrZip(null);
     try {
       const archivos = dataFolderFiles(await readZip(await f.arrayBuffer()));
@@ -136,9 +136,7 @@ function Bienvenida({ error, trayendo }) {
       ${trayendo === false ? html`<p>${T.inicio.vacia} ${T.inicio.cargarZipD}</p>
         ${errZip && html`<div class="nota" role="alert"><span class="tx">${errZip}</span></div>`}
         ${ocupado && html`<p role="status">${T.inicio.cargandoZip}</p>`}
-        <input ref=${archivo} type="file" accept=".zip,application/zip,application/x-zip-compressed" hidden
-          onChange=${(e) => { cargarZip(e.target.files[0]); e.target.value = ''; }} />
-        <${Btn} deshabilitado=${ocupado} onClick=${() => archivo.current.click()}>${T.inicio.cargarZip}<//>`
+        <${BtnZip} deshabilitado=${ocupado} onArchivo=${cargarZip}>${T.inicio.cargarZip}<//>`
       : html`<${Btn} onClick=${() => entrar()}>${T.inicio.entrar}<//>`}`
     : html`<p>${T.inicio.demo}</p><${Btn} deshabilitado=${ocupado} onClick=${demo}>${T.inicio.cargarDemo}<//>`}
   </main></div></div>`;

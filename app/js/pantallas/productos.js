@@ -4,7 +4,6 @@ import { T } from '../../textos.js';
 import { Cab, Btn, Fila, Nota, Info, Interruptor, Ico, ir, avisar, fecha, gramos } from '../ui.js';
 import { Pantalla } from '../marco.js';
 import { estado, useAlmacen, guardarProducto, eliminarProducto, leerArchivo } from '../datos/almacen.js';
-import { esDev } from '../config.js';
 import { avisos, avisosTexto, datosBase, estadosPendientes, deInternet, dePlanta, noDice } from '../productos-info.js';
 import { ListaProductos } from './lista.js';
 import { codigos } from './ajustes.js';
@@ -36,7 +35,6 @@ export function Lista() {
     <div class="tarjeta lista">
       <${Fila} primera n=${T.ajustes.codigos} d=${T.ajustes.codigosD(c.total, c.asignados.length, c.libres.length)} onClick=${() => ir('/codigos')} />
       <${Fila} n=${T.ajustes.colores} d=${T.ajustes.coloresD(conAro().filter((p) => p.ring_color).length, libres().length)} onClick=${() => ir('/colores')} />
-      ${esDev() && html`<${Fila} n=${T.envios.titulo} d=${T.envios.filaD} onClick=${() => ir('/enviar')} />`}
     </div>
     <${ListaProductos} seccion="productos" conResumen fila=${fila} filaComponente=${filaComp}
       vacio=${html`<div class="tarjeta"><h2>${T.productos.vacia}</h2><p>${T.productos.vaciaD}</p></div>`} />
