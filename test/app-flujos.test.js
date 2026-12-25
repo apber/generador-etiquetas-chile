@@ -1158,3 +1158,32 @@ test('cargar fichas: un archivo que no sirve lo dice y deja elegir otro; las fic
   assert.deepEqual(errores, []);
   await ctx.close();
 });
+
+test('apenas se ve una pantalla, la app ya responde: no se pierde un toque ni una tecla', { skip, timeout: 60_000 }, async () => {
+  const { ctx, pg, ir, errores } = await abrir();
+  // Un toque en el instante en que aparece la primera pantalla (antes de que el navegador la dibuje)
+  const otra = await ctx.newPage();
+  await otra.addInitScript(() => {
+    const m = new MutationObserver(() => { if (document.querySelector('h1')) { m.disconnect(); location.hash = '/productos'; } });
+    m.observe(document, { childList: true, subtree: true });
+  });
+  await otra.goto(URL_APP);
+  await otra.getByRole('heading', { name: 'Productos' }).waitFor({ timeout: 5000 });
+  await otra.close();
+
+  // Un teléfono lento: lo que corre después de dibujar llega recién cuando la persona ya está en el campo
+  await pg.evaluate(() => {
+    const tarde = [], cuadro = window.requestAnimationFrame, reloj = window.setTimeout;
+    window.requestAnimationFrame = (f) => { tarde.push(f); return 0; };
+    window.setTimeout = (f, ms, ...x) => (ms === 100 ? 0 : reloj(f, ms, ...x));   // lo que espera Preact si no hay cuadro
+    window.__alDia = () => { window.requestAnimationFrame = cuadro; window.setTimeout = reloj; tarde.splice(0).forEach((f) => f(0)); };
+  });
+  await ir('/nuevo/nombre');
+  const campo = pg.getByLabel('Nombre del producto');
+  await campo.fill('Nueces pecanas');
+  await pg.evaluate(async () => { window.__alDia(); await new Promise((r) => setTimeout(r, 50)); });
+  await pg.keyboard.press('Enter');   // sigue en el campo: nadie le quitó el foco
+  await pg.getByRole('heading', { name: 'Nueces pecanas' }).waitFor({ timeout: 5000 });
+  assert.deepEqual(errores, []);
+  await ctx.close();
+});

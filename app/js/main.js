@@ -1,5 +1,5 @@
 // App de etiquetas: arranque y direcciones (#/…). La app abre en Imprimir (ronda 4b).
-import { html, render, useEffect, useRef, useState } from '../vendor/preact-htm.js';
+import { html, render, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact-htm.js';
 import { T } from '../textos.js';
 import { estado, cargar, useAlmacen, importar, suscribir, guardarSeleccion, guardarAjustes } from './datos/almacen.js';
 import { ENTORNO, conOneDrive, esDev } from './config.js';
@@ -147,7 +147,9 @@ function App() {
   const [r, setR] = useState(ruta());
   const [inicio, setInicio] = useState({ error: null, trayendo: null });
   const actual = useRef(ruta());
-  useEffect(() => {
+  // Estos dos corren antes de que la pantalla se vea (useLayoutEffect). Después de dibujar llegaban tarde: se perdía un
+  // toque apenas aparecía la app, o el foco pasaba al título cuando la persona ya estaba en un campo (25-12-2026).
+  useLayoutEffect(() => {
     const f = () => {
       const nueva = ruta();
       anotarRuta(nueva, actual.current, window.scrollY);
@@ -160,7 +162,7 @@ function App() {
     window.addEventListener('hashchange', f);
     return () => window.removeEventListener('hashchange', f);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // Al cambiar de pantalla, el foco va al título (lectores de pantalla y teclado)
     const h = document.querySelector('#contenido h1');
     if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); }
